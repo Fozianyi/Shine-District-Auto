@@ -99,12 +99,30 @@ button:active{transform:translateY(1px)}
 .stat{font-size:25px;font-weight:800;margin-top:6px;color:var(--ink)}
 .section{margin-top:18px}
 .two{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}
+.dash-split{display:grid;grid-template-columns:1.45fr 1fr;gap:14px;margin-top:18px}
 .filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
 .filters .field{margin:0}
 .tablewrap{overflow:auto}
-table{width:100%;border-collapse:collapse;min-width:740px}
+table{width:100%;border-collapse:collapse;min-width:640px}
 th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);font-size:13px}
 th{font-size:11px;color:var(--muted);text-transform:uppercase;background:#fafbfc}
+tr.clickable{cursor:pointer;transition:background .12s}
+tr.clickable:hover{background:#fffdf2}
+
+/* Recent Activity Feed */
+.activity-list{display:flex;flex-direction:column}
+.activity-item{display:flex;gap:11px;align-items:flex-start;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:8px;transition:background .12s}
+.activity-item:last-child{border-bottom:0}
+.activity-item:hover{background:#f8f9fb}
+.act-icon{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:14px;flex-shrink:0;font-weight:800}
+.act-new{background:#fff8cc;color:#856404}
+.act-wash{background:#e9f1ff;color:#2456a6}
+.act-done{background:#e6f7ef;color:#087447}
+.act-pay{background:#fef2f2;color:var(--brand-red)}
+.act-main{flex:1;min-width:0}
+.act-title{font-size:13px;font-weight:700;color:var(--ink)}
+.act-sub{font-size:12px;color:#475467;margin-top:2px}
+.act-time{font-size:11px;color:var(--muted);margin-top:2px}
 
 .pill{display:inline-block;border-radius:20px;padding:4px 9px;background:#f1f3f6;font-size:11px;font-weight:750}
 .waiting{background:#fff8cc;color:#856404;border:1px solid #ffe866}
@@ -120,9 +138,13 @@ th{font-size:11px;color:var(--muted);text-transform:uppercase;background:#fafbfc
 .service:hover{border-color:var(--brand-red);background:#fffafa}
 .service span:last-child{margin-left:auto;font-weight:700}
 
+.svc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.svc-row:last-child{border-bottom:0}
+.svc-actions{display:flex;align-items:center;gap:8px}
+
 .toast{position:fixed;right:18px;bottom:18px;background:#1a1a1a;border-left:4px solid var(--brand-yellow);color:white;padding:12px 16px;border-radius:9px;z-index:50;max-width:min(90vw,460px);box-shadow:0 8px 24px #00000033}
 .modal{position:fixed;inset:0;background:#10182888;z-index:30;display:grid;place-items:center;padding:12px}
-.modalbox{background:white;border-top:4px solid var(--brand-red);border-radius:13px;padding:20px;width:min(680px,100%);max-height:92vh;overflow:auto}
+.modalbox{background:white;border-top:4px solid var(--brand-red);border-radius:13px;padding:20px;width:min(740px,100%);max-height:92vh;overflow:auto}
 .mobilebar{display:none}
 .empty{padding:24px;text-align:center;color:var(--muted)}
 
@@ -137,6 +159,7 @@ th{font-size:11px;color:var(--muted);text-transform:uppercase;background:#fafbfc
 .staff-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .staff-controls select{border:1px solid #d8dde6;border-radius:8px;padding:6px 10px;background:white}
 
+@media(max-width:980px){.dash-split{grid-template-columns:1fr}}
 @media(max-width:850px){.grid,.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.side{width:205px}.content{padding:16px}}
 @media(max-width:620px){
   .shell{display:block}
@@ -269,9 +292,15 @@ th{font-size:11px;color:var(--muted);text-transform:uppercase;background:#fafbfc
           <div class="card"><div class="statlabel">Currently on site</div><div class="stat" id="onsite">0</div></div>
           <div class="card"><div class="statlabel">Unassigned active tickets</div><div class="stat" id="unassignedOnSite">0</div></div>
         </div>
-        <div class="section card">
-          <h3>Vehicles currently on site</h3>
-          <div class="tablewrap" id="dashVehicles"></div>
+        <div class="dash-split">
+          <div class="card">
+            <h3>Vehicles currently on site</h3>
+            <div class="tablewrap" id="dashVehicles"></div>
+          </div>
+          <div class="card">
+            <h3>Recent activities</h3>
+            <div class="activity-list" id="dashActivities"></div>
+          </div>
         </div>
       </section>
 
@@ -350,10 +379,10 @@ th{font-size:11px;color:var(--muted);text-transform:uppercase;background:#fafbfc
       <!-- CUSTOMERS -->
       <section id="page-customers" class="page hidden">
         <div class="pagehead">
-          <div><h1>Customer history</h1><div class="sub">Search customer and vehicle visit records.</div></div>
+          <div><h1>Customers & visit history</h1><div class="sub">Click any customer or vehicle row to view their full service history.</div></div>
         </div>
         <div class="card">
-          <div class="field"><label>Search by plate, name or phone</label><input id="customerSearch" placeholder="Search..." oninput="renderCustomers()"></div>
+          <div class="field"><label>Search by plate, customer name, or phone</label><input id="customerSearch" placeholder="Search..." oninput="renderCustomers()"></div>
           <div id="customerList" class="tablewrap"></div>
         </div>
       </section>
@@ -361,15 +390,15 @@ th{font-size:11px;color:var(--muted);text-transform:uppercase;background:#fafbfc
       <!-- SERVICES (ADMIN ONLY) -->
       <section id="page-services" class="page hidden">
         <div class="pagehead">
-          <div><h1>Services & pricing</h1><div class="sub">Prices are stored in the shared database.</div></div>
+          <div><h1>Services & pricing</h1><div class="sub">Edit prices, rename services, or add new packages.</div></div>
         </div>
         <div class="two">
           <div class="card"><h3>Current services</h3><div id="serviceList"></div></div>
           <div class="card" id="addServiceCard">
             <h3>Add a service</h3>
             <form id="serviceForm">
-              <div class="field"><label>Service name</label><input id="serviceName" required></div>
-              <div class="field"><label>Price (KSh)</label><input id="servicePrice" type="number" min="0" required></div>
+              <div class="field"><label>Service name</label><input id="serviceName" required placeholder="e.g. Full Body Wash + Vacuum"></div>
+              <div class="field"><label>Price (KSh)</label><input id="servicePrice" type="number" min="0" required placeholder="500"></div>
               <button class="btn">Add service</button>
             </form>
           </div>
@@ -485,12 +514,10 @@ const $=id=>document.getElementById(id),
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),3600)}
 function fail(e){console.error(e);toast(e?.message||'Something went wrong. Please try again.')}
 
-// Role helpers
 function canAdmin(){return profile?.role==='administrator'}
 function canFront(){return ['administrator','receptionist'].includes(profile?.role)}
 function canPay(){return ['administrator','cashier'].includes(profile?.role)}
 
-// Hide non-authorized navigation menus & buttons
 function applyRolePermissions(){
   document.querySelectorAll('[data-role="admin"]').forEach(el=>{
     el.classList.toggle('hidden',!canAdmin());
@@ -502,7 +529,7 @@ function applyRolePermissions(){
   if($('boardNewBtn')) $('boardNewBtn').classList.toggle('hidden',!canFront());
 }
 
-// Close notification pane when clicking outside
+// Notification Pane
 document.addEventListener('click',e=>{
   const wrap=$('notifWrap');
   if(wrap&&!wrap.contains(e.target)){
@@ -589,7 +616,6 @@ function subscribeNotifications(){
     .subscribe();
 }
 
-// Helper to get active staff IDs by role (excluding the current user)
 function getRelevantStaffIds(roles,extraIds=[]){
   const roleIds=profiles
     .filter(p=>p.active&&roles.includes(p.role))
@@ -597,7 +623,6 @@ function getRelevantStaffIds(roles,extraIds=[]){
   return [...new Set([...roleIds,...extraIds])].filter(uid=>uid&&uid!==user.id);
 }
 
-// Email notification dispatcher (in-app notifications are created automatically by DB triggers)
 async function dispatchTicketNotification({recipientIds,title,body,subject,ticketNumber,plateNumber}){
   const uniqueIds=[...new Set((recipientIds||[]).filter(uid=>uid&&uid!==user.id))];
   if(!uniqueIds.length)return;
@@ -682,13 +707,14 @@ async function loadAll(){
   vehicles=v.data||[];
   profiles=pr.data||[];
 
-  if(canPay()){
-    const p=await sb.from('payments').select('*').order('paid_at',{ascending:false}).limit(1000);
-    if(p.error)throw p.error;
+  // Fetch recent payments for dashboard activity & payment totals
+  const p=await sb.from('payments').select('*').order('paid_at',{ascending:false}).limit(1000);
+  if(!p.error){
     payments=p.data||[];
   }else{
     payments=[];
   }
+
   populateAttendantDropdowns();
   renderAll();
 }
@@ -767,6 +793,7 @@ function ticketTable(list,actions=true){
   }</tbody></table>`:'<div class="empty">No records found.</div>';
 }
 
+// DASHBOARD + RECENT ACTIVITIES
 function renderDashboard(){
   let day=tickets.filter(t=>t.entry_at.slice(0,10)===today()),
       rev=payments.filter(p=>p.paid_at.slice(0,10)===today()&&p.status==='recorded').reduce((a,p)=>a+p.amount_kes,0),
@@ -777,6 +804,89 @@ function renderDashboard(){
   $('onsite').textContent=activeTickets.length;
   $('unassignedOnSite').textContent=activeTickets.filter(t=>!t.assigned_to).length;
   $('dashVehicles').innerHTML=ticketTable(activeTickets.slice(0,10));
+  renderRecentActivities();
+}
+
+function renderRecentActivities(){
+  const events=[];
+
+  tickets.slice(0,40).forEach(t=>{
+    const plate=t.vehicles?.plate_number||'Vehicle';
+    const att=getAttendantName(t.assigned_to);
+    const creator=getAttendantName(t.created_by)||'Staff';
+
+    if(t.entry_at){
+      events.push({
+        ts:t.entry_at,
+        ticketId:t.id,
+        cls:'act-new',
+        icon:'＋',
+        title:`${plate} arrived (${t.ticket_number})`,
+        sub:`Registered by ${creator}${att?` · Assigned to ${att}`:' · Unassigned'}`
+      });
+    }
+    if(t.service_started_at){
+      events.push({
+        ts:t.service_started_at,
+        ticketId:t.id,
+        cls:'act-wash',
+        icon:'💧',
+        title:`Wash started — ${plate}`,
+        sub:`${serviceNames(t)}${att?` · Attendant: ${att}`:''}`
+      });
+    }
+    if(t.service_finished_at){
+      events.push({
+        ts:t.service_finished_at,
+        ticketId:t.id,
+        cls:'act-done',
+        icon:'✓',
+        title:`Wash completed — ${plate}`,
+        sub:`Total ${money(t.total_kes)}${att?` · By ${att}`:''}`
+      });
+    }
+    if(t.exit_at){
+      events.push({
+        ts:t.exit_at,
+        ticketId:t.id,
+        cls:'act-done',
+        icon:'🏁',
+        title:`Vehicle checked out — ${plate}`,
+        sub:`Ticket ${t.ticket_number} closed`
+      });
+    }
+  });
+
+  payments.slice(0,25).forEach(p=>{
+    if(p.status!=='recorded')return;
+    const t=tickets.find(x=>x.id===p.ticket_id);
+    const plate=t?.vehicles?.plate_number||'Vehicle';
+    const receiver=getAttendantName(p.received_by)||'Cashier';
+    events.push({
+      ts:p.paid_at,
+      ticketId:p.ticket_id,
+      cls:'act-pay',
+      icon:'₵',
+      title:`Payment ${money(p.amount_kes)} (${p.method.toUpperCase()})`,
+      sub:`${plate}${t?` · ${t.ticket_number}`:''} · Received by ${receiver}`
+    });
+  });
+
+  events.sort((a,b)=>new Date(b.ts)-new Date(a.ts));
+  const topEvents=events.slice(0,12);
+
+  $('dashActivities').innerHTML=topEvents.length
+    ? topEvents.map(ev=>`
+        <div class="activity-item" onclick="${ev.ticketId?`openTicket('${ev.ticketId}')`:''}">
+          <div class="act-icon ${ev.cls}">${ev.icon}</div>
+          <div class="act-main">
+            <div class="act-title">${esc(ev.title)}</div>
+            <div class="act-sub">${esc(ev.sub)}</div>
+            <div class="act-time">${fmt(ev.ts)}</div>
+          </div>
+        </div>
+      `).join('')
+    : '<div class="empty">No recent activities yet.</div>';
 }
 
 function filterTicketList(list,{assignFilter,attendantFilter,statusFilter,search}){
@@ -867,7 +977,6 @@ $('ticketForm').addEventListener('submit',async e=>{
     let li=await sb.from('ticket_services').insert(lines);
     if(li.error)throw li.error;
 
-    // Notify Administrators + Assigned Attendant via email
     const svcNames=chosen.map(s=>s.name).join(', ');
     const attName=getAttendantName(assignedTo);
     const recipients=getRelevantStaffIds(['administrator'],assignedTo?[assignedTo]:[]);
@@ -1058,9 +1167,87 @@ function printReceipt(id){
   setTimeout(()=>$('printArea').className='hidden',600);
 }
 
+// SERVICES (VIEW, ADD, EDIT & DEACTIVATE)
 function renderServices(){
-  $('serviceList').innerHTML=services.map(s=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><b>${esc(s.name)}</b><span style="float:right">${money(s.price_kes)}</span></div>`).join('');
+  $('serviceList').innerHTML=services.length
+    ? services.map(s=>`
+        <div class="svc-row">
+          <div>
+            <b>${esc(s.name)}</b>
+          </div>
+          <div class="svc-actions">
+            <b>${money(s.price_kes)}</b>
+            ${canAdmin()?`
+              <button class="light" style="padding:6px 10px;font-size:12px" onclick="openEditService('${s.id}')">Edit</button>
+            `:''}
+          </div>
+        </div>
+      `).join('')
+    : '<div class="empty">No active services configured.</div>';
   $('addServiceCard').classList.toggle('hidden',!canAdmin());
+}
+
+function openEditService(id){
+  if(!canAdmin())return toast('Administrator access required.');
+  const s=services.find(x=>x.id===id);
+  if(!s)return;
+
+  $('modal').className='modal';
+  $('modal').innerHTML=`<div class="modalbox" style="max-width:460px">
+    <div class="pagehead">
+      <div><h2>Edit service</h2><div class="sub">Update service name, pricing, or availability.</div></div>
+      <button class="light" onclick="closeModal()">✕</button>
+    </div>
+    <form id="editServiceForm">
+      <div class="field">
+        <label>Service name *</label>
+        <input id="editSvcName" value="${esc(s.name)}" required>
+      </div>
+      <div class="field">
+        <label>Price (KSh) *</label>
+        <input id="editSvcPrice" type="number" min="0" value="${Number(s.price_kes)}" required>
+      </div>
+      <div class="actions" style="justify-content:space-between">
+        <div>
+          <button class="btn" type="submit">Save changes</button>
+          <button class="light" type="button" onclick="closeModal()">Cancel</button>
+        </div>
+        <button class="red" type="button" onclick="deactivateService('${s.id}')">Remove service</button>
+      </div>
+    </form>
+  </div>`;
+
+  $('editServiceForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    try{
+      const newName=$('editSvcName').value.trim();
+      const newPrice=Number($('editSvcPrice').value);
+      if(!newName)throw new Error('Service name cannot be empty.');
+      if(!Number.isFinite(newPrice)||newPrice<0)throw new Error('Enter a valid price.');
+
+      const {error}=await sb
+        .from('services')
+        .update({name:newName,price_kes:newPrice})
+        .eq('id',id);
+      if(error)throw error;
+
+      closeModal();
+      await loadAll();
+      toast('Service updated.');
+    }catch(err){fail(err)}
+  });
+}
+
+async function deactivateService(id){
+  if(!canAdmin())return toast('Administrator access required.');
+  if(!confirm('Remove this service from the active menu? Past tickets will keep their historical record.'))return;
+  try{
+    const {error}=await sb.from('services').update({active:false}).eq('id',id);
+    if(error)throw error;
+    closeModal();
+    await loadAll();
+    toast('Service removed from active list.');
+  }catch(err){fail(err)}
 }
 
 $('serviceForm').addEventListener('submit',async e=>{
@@ -1075,15 +1262,110 @@ $('serviceForm').addEventListener('submit',async e=>{
   }catch(err){fail(err)}
 });
 
-function renderCustomers(){
-  let q=($('customerSearch').value||'').toLowerCase();
-  let rows=tickets.filter(t=>{
-    let v=t.vehicles?.plate_number||'',c=t.customers?.full_name||'',p=t.customers?.phone||'';
-    return (v+' '+c+' '+p).toLowerCase().includes(q);
+// CUSTOMERS (GROUPED + CLICK TO SHOW VISIT HISTORY MODAL)
+function buildCustomerDirectory(){
+  const map=new Map();
+
+  tickets.forEach(t=>{
+    const custId=t.customer_id;
+    const plate=t.vehicles?.plate_number||'';
+    const name=t.customers?.full_name||'';
+    const phone=t.customers?.phone||'';
+    const key=custId ? `cust_${custId}` : (phone ? `ph_${phone}` : `plate_${plate||t.id}`);
+
+    if(!map.has(key)){
+      map.set(key,{
+        key,
+        name:name||'Walk-in Customer',
+        phone:phone||'—',
+        plates:new Set(),
+        models:new Set(),
+        tickets:[],
+        totalSpent:0,
+        lastVisit:t.entry_at
+      });
+    }
+
+    const entry=map.get(key);
+    if(name&&entry.name==='Walk-in Customer')entry.name=name;
+    if(phone&&entry.phone==='—')entry.phone=phone;
+    if(plate)entry.plates.add(plate);
+    if(t.vehicles?.make_model)entry.models.add(t.vehicles.make_model);
+    entry.tickets.push(t);
+    entry.totalSpent+=Number(t.total_kes||0);
+    if(new Date(t.entry_at)>new Date(entry.lastVisit))entry.lastVisit=t.entry_at;
   });
-  $('customerList').innerHTML=rows.length?ticketTable(rows):'<div class="empty">No matching visits.</div>';
+
+  return [...map.values()].sort((a,b)=>new Date(b.lastVisit)-new Date(a.lastVisit));
 }
 
+function renderCustomers(){
+  const q=($('customerSearch').value||'').trim().toLowerCase();
+  const directory=buildCustomerDirectory().filter(c=>{
+    const hay=[c.name,c.phone,[...c.plates].join(' '),[...c.models].join(' ')].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+
+  $('customerList').innerHTML=directory.length
+    ? `<table>
+        <thead>
+          <tr>
+            <th>Customer</th>
+            <th>Phone</th>
+            <th>Vehicle(s)</th>
+            <th>Visits</th>
+            <th>Total Billed</th>
+            <th>Last Visit</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${directory.map(c=>`
+            <tr class="clickable" onclick="openCustomerHistory('${esc(c.key)}')">
+              <td><b>${esc(c.name)}</b></td>
+              <td>${esc(c.phone)}</td>
+              <td>${[...c.plates].map(p=>`<span class="pill">${esc(p)}</span>`).join(' ')||'—'}</td>
+              <td><b>${c.tickets.length}</b> ${c.tickets.length===1?'visit':'visits'}</td>
+              <td>${money(c.totalSpent)}</td>
+              <td>${fmt(c.lastVisit)}</td>
+              <td><button class="light" type="button" onclick="event.stopPropagation();openCustomerHistory('${esc(c.key)}')">History</button></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>`
+    : '<div class="empty">No matching customers or vehicles found.</div>';
+}
+
+function openCustomerHistory(key){
+  const c=buildCustomerDirectory().find(x=>x.key===key);
+  if(!c)return;
+
+  const platesStr=[...c.plates].join(', ')||'No plate recorded';
+  const modelsStr=[...c.models].join(', ');
+
+  $('modal').className='modal';
+  $('modal').innerHTML=`<div class="modalbox">
+    <div class="pagehead">
+      <div>
+        <h2>${esc(c.name)}</h2>
+        <div class="sub">Phone: ${esc(c.phone)} · Plates: ${esc(platesStr)}${modelsStr?` (${esc(modelsStr)})`:''}</div>
+      </div>
+      <button class="light" onclick="closeModal()">✕</button>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px">
+      <div class="card"><div class="statlabel">Total Visits</div><div class="stat" style="font-size:20px">${c.tickets.length}</div></div>
+      <div class="card"><div class="statlabel">Total Billed</div><div class="stat" style="font-size:20px">${money(c.totalSpent)}</div></div>
+      <div class="card"><div class="statlabel">Last Visit</div><div class="stat" style="font-size:15px;margin-top:10px">${fmt(c.lastVisit)}</div></div>
+    </div>
+    <h3>Visit & Service History</h3>
+    <div class="tablewrap">
+      ${ticketTable(c.tickets,true)}
+    </div>
+    <div class="actions"><button class="light" onclick="closeModal()">Close</button></div>
+  </div>`;
+}
+
+// REPORTS
 function renderReports(){
   if(!canAdmin())return;
   const filtered=filterTicketList(tickets,{
@@ -1105,7 +1387,7 @@ function renderReports(){
   $('reportTable').innerHTML=ticketTable(filtered,true);
 }
 
-// Admin: Create User, Assign Role & Email Credentials
+// STAFF MANAGEMENT
 $('addStaffForm').addEventListener('submit',async e=>{
   e.preventDefault();
   if(!canAdmin())return toast('Administrator access required.');
