@@ -72,7 +72,7 @@ button:active{transform:translateY(1px)}
 .notif-btn{background:#f3f4f6;color:var(--ink);width:38px;height:38px;padding:0;border-radius:50%;display:grid;place-items:center;position:relative}
 .notif-btn:hover{background:#e5e7eb}
 .notif-badge{position:absolute;top:-3px;right:-3px;background:var(--brand-red);color:white;font-size:10px;font-weight:800;min-width:18px;height:18px;padding:0 4px;border-radius:99px;display:grid;place-items:center;border:2px solid white}
-.notif-pane{position:absolute;right:0;top:46px;width:min(370px,92vw);background:white;border:1px solid var(--line);border-top:4px solid var(--brand-red);border-radius:13px;box-shadow:0 14px 36px #10182829;z-index:45;overflow:hidden}
+.notif-pane{position:absolute;right:0;top:46px;width:min(380px,92vw);background:white;border:1px solid var(--line);border-top:4px solid var(--brand-red);border-radius:13px;box-shadow:0 14px 36px #10182829;z-index:45;overflow:hidden}
 .notif-head{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;background:#fafbfc}
 .notif-head b{font-size:14px}
 .notif-head button{padding:4px 8px;font-size:11px;background:transparent;color:var(--brand-red)}
@@ -485,10 +485,12 @@ const $=id=>document.getElementById(id),
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),3600)}
 function fail(e){console.error(e);toast(e?.message||'Something went wrong. Please try again.')}
 
+// Role helpers
 function canAdmin(){return profile?.role==='administrator'}
 function canFront(){return ['administrator','receptionist'].includes(profile?.role)}
 function canPay(){return ['administrator','cashier'].includes(profile?.role)}
 
+// Hide non-authorized navigation menus & buttons
 function applyRolePermissions(){
   document.querySelectorAll('[data-role="admin"]').forEach(el=>{
     el.classList.toggle('hidden',!canAdmin());
@@ -520,7 +522,7 @@ async function loadNotifications(){
     .select('*')
     .eq('recipient_id',user.id)
     .order('created_at',{ascending:false})
-    .limit(40);
+    .limit(50);
   if(!error&&data){
     notifications=data;
     renderNotifications();
@@ -576,34 +578,30 @@ function subscribeNotifications(){
       'postgres_changes',
       {event:'INSERT',schema:'public',table:'notifications',filter:`recipient_id=eq.${user.id}`},
       payload=>{
-        notifications.unshift(payload.new);
-        renderNotifications();
-        toast(`🔔 ${payload.new.title}: ${payload.new.body}`);
+        if(!notifications.some(n=>n.id===payload.new.id)){
+          notifications.unshift(payload.new);
+          renderNotifications();
+          toast(`🔔 ${payload.new.title}: ${payload.new.body}`);
+        }
         loadAll();
       }
     )
     .subscribe();
 }
 
-// Send in-app + email notifications helper
-async function dispatchTicketNotification({recipientIds,title,body,subject,ticketNumber,plateNumber,ticketId}){
-  const uniqueIds=[...new Set((recipientIds||[]).filter(Boolean))];
+// Helper to get active staff IDs by role (excluding the current user)
+function getRelevantStaffIds(roles,extraIds=[]){
+  const roleIds=profiles
+    .filter(p=>p.active&&roles.includes(p.role))
+    .map(p=>p.id);
+  return [...new Set([...roleIds,...extraIds])].filter(uid=>uid&&uid!==user.id);
+}
+
+// Email notification dispatcher (in-app notifications are created automatically by DB triggers)
+async function dispatchTicketNotification({recipientIds,title,body,subject,ticketNumber,plateNumber}){
+  const uniqueIds=[...new Set((recipientIds||[]).filter(uid=>uid&&uid!==user.id))];
   if(!uniqueIds.length)return;
 
-  // 1. Insert in-app notification rows
-  const rows=uniqueIds.map(rid=>({
-    recipient_id:rid,
-    ticket_id:ticketId,
-    title,
-    body
-  }));
-  const {error:insErr}=await sb.from('notifications').insert(rows);
-  if(insErr)console.error('In-app notification error:',insErr);
-
-  // Refresh own bell immediately if sender is also a recipient
-  if(uniqueIds.includes(user.id))await loadNotifications();
-
-  // 2. Dispatch email alert via Edge Function
   const {data:mailRes,error:mailErr}=await sb.functions.invoke('notify-ticket-event',{
     body:{
       recipient_ids:uniqueIds,
@@ -620,6 +618,7 @@ async function dispatchTicketNotification({recipientIds,title,body,subject,ticke
   }
 }
 
+// Auth
 $('loginForm').addEventListener('submit',async e=>{
   e.preventDefault();
   $('loginBtn').disabled=true;
@@ -868,19 +867,18 @@ $('ticketForm').addEventListener('submit',async e=>{
     let li=await sb.from('ticket_services').insert(lines);
     if(li.error)throw li.error;
 
-    // Notify assigned attendant if selected upon creation
-    if(assignedTo){
-      const svcNames=chosen.map(s=>s.name).join(', ');
-      await dispatchTicketNotification({
-        recipientIds:[assignedTo],
-        title:`New Ticket Assigned (${plate})`,
-        body:`${profile.full_name} assigned you ticket ${num} (${plate}) for ${svcNames}.`,
-        subject:`New Wash Ticket Assigned: ${plate} (${num})`,
-        ticketNumber:num,
-        plateNumber:plate,
-        ticketId:t.data.id
-      });
-    }
+    // Notify Administrators + Assigned Attendant via email
+    const svcNames=chosen.map(s=>s.name).join(', ');
+    const attName=getAttendantName(assignedTo);
+    const recipients=getRelevantStaffIds(['administrator'],assignedTo?[assignedTo]:[]);
+    await dispatchTicketNotification({
+      recipientIds:recipients,
+      title:`New Ticket Created (${plate})`,
+      body:`${profile.full_name} created ticket ${num} (${plate}) for ${svcNames}${attName?` — assigned to ${attName}`:' (Unassigned)'}.`,
+      subject:`New Wash Ticket: ${plate} (${num})`,
+      ticketNumber:num,
+      plateNumber:plate
+    });
 
     $('ticketForm').reset();
     $('discount').value=0;
@@ -946,22 +944,23 @@ async function assignTicketAttendant(id){
     const {error}=await sb.from('tickets').update({assigned_to:attendantId}).eq('id',id);
     if(error)throw error;
 
-    if(attendantId&&ticket&&attendantId!==ticket.assigned_to){
+    if(ticket&&attendantId!==ticket.assigned_to){
       const plate=ticket.vehicles?.plate_number||'Vehicle';
+      const newName=getAttendantName(attendantId);
+      const recipients=getRelevantStaffIds(['administrator'],[attendantId,ticket.assigned_to]);
       await dispatchTicketNotification({
-        recipientIds:[attendantId],
-        title:`Ticket Assigned (${plate})`,
-        body:`${profile.full_name} assigned you to ticket ${ticket.ticket_number} (${plate}) — ${serviceNames(ticket)}.`,
-        subject:`Ticket Assigned: ${plate} (${ticket.ticket_number})`,
+        recipientIds:recipients,
+        title:`Ticket Assignment Updated (${plate})`,
+        body:`${profile.full_name} ${newName?`assigned ${newName}`:'unassigned attendant'} on ticket ${ticket.ticket_number} (${plate}).`,
+        subject:`Ticket Assignment Updated: ${plate} (${ticket.ticket_number})`,
         ticketNumber:ticket.ticket_number,
-        plateNumber:plate,
-        ticketId:ticket.id
+        plateNumber:plate
       });
     }
 
     await loadAll();
     openTicket(id);
-    toast(attendantId?'Attendant assigned & notified.':'Ticket marked unassigned.');
+    toast(attendantId?'Attendant assigned & relevant staff notified.':'Ticket marked unassigned.');
   }catch(e){fail(e)}
 }
 
@@ -977,26 +976,24 @@ async function changeStatus(id,status){
 
     if(ticket){
       const plate=ticket.vehicles?.plate_number||'Vehicle';
-      // Notify assigned attendant + active administrators/receptionists (excluding the person who clicked)
-      const adminFrontIds=profiles
-        .filter(p=>p.active&&['administrator','receptionist'].includes(p.role))
-        .map(p=>p.id);
-      const targets=[ticket.assigned_to,...adminFrontIds].filter(uid=>uid&&uid!==user.id);
+      const targetRoles=status==='completed'
+        ? ['administrator','receptionist','cashier']
+        : ['administrator','receptionist'];
+      const recipients=getRelevantStaffIds(targetRoles,[ticket.assigned_to]);
 
       await dispatchTicketNotification({
-        recipientIds:targets,
+        recipientIds:recipients,
         title:`Ticket ${status.toUpperCase()} (${plate})`,
         body:`${profile.full_name} updated ticket ${ticket.ticket_number} (${plate}) status to "${status}".`,
-        subject:`Ticket Status Updated to ${status.toUpperCase()}: ${plate}`,
+        subject:`Ticket ${status.toUpperCase()}: ${plate} (${ticket.ticket_number})`,
         ticketNumber:ticket.ticket_number,
-        plateNumber:plate,
-        ticketId:ticket.id
+        plateNumber:plate
       });
     }
 
     await loadAll();
     openTicket(id);
-    toast('Ticket updated & notifications sent.');
+    toast('Ticket updated & relevant staff notified.');
   }catch(e){fail(e)}
 }
 
@@ -1008,11 +1005,24 @@ async function addPayment(id){
   let map={'Cash':'cash','M-Pesa':'mpesa','Card':'card'};
   if(!map[method])return toast('Use Cash, M-Pesa or Card.');
   try{
-    let {error}=await sb.from('payments').insert({ticket_id:id,amount_kes:Math.round(amount),method:map[method],received_by:user.id,status:'recorded'});
+    const rounded=Math.round(amount);
+    let {error}=await sb.from('payments').insert({ticket_id:id,amount_kes:rounded,method:map[method],received_by:user.id,status:'recorded'});
     if(error)throw error;
+
+    const plate=t.vehicles?.plate_number||'Vehicle';
+    const recipients=getRelevantStaffIds(['administrator','receptionist'],[t.assigned_to]);
+    await dispatchTicketNotification({
+      recipientIds:recipients,
+      title:`Payment Recorded (${plate})`,
+      body:`${profile.full_name} recorded ${money(rounded)} (${method}) for ticket ${t.ticket_number} (${plate}).`,
+      subject:`Payment Recorded: ${plate} (${t.ticket_number})`,
+      ticketNumber:t.ticket_number,
+      plateNumber:plate
+    });
+
     await loadAll();
     openTicket(id);
-    toast('Payment recorded.');
+    toast('Payment recorded & staff notified.');
   }catch(e){fail(e)}
 }
 
@@ -1095,6 +1105,7 @@ function renderReports(){
   $('reportTable').innerHTML=ticketTable(filtered,true);
 }
 
+// Admin: Create User, Assign Role & Email Credentials
 $('addStaffForm').addEventListener('submit',async e=>{
   e.preventDefault();
   if(!canAdmin())return toast('Administrator access required.');
