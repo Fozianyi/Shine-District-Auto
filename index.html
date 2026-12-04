@@ -62,9 +62,31 @@ button:active{transform:translateY(1px)}
 .nav button.active{background:var(--brand-yellow);color:#1a1a1a;font-weight:800;box-shadow:0 2px 8px #00000022}
 
 .main{flex:1;min-width:0}
-.top{height:64px;background:white;border-bottom:3px solid var(--brand-yellow);display:flex;align-items:center;justify-content:space-between;padding:0 24px;gap:12px}
+.top{height:64px;background:white;border-bottom:3px solid var(--brand-yellow);display:flex;align-items:center;justify-content:space-between;padding:0 24px;gap:12px;position:relative}
 .top-brand{display:flex;align-items:center;gap:10px}
 .top-brand img{width:34px;height:34px;border-radius:7px;object-fit:cover;background:var(--brand-red)}
+.top-right{display:flex;align-items:center;gap:12px}
+
+/* Notification Bell & Pane */
+.notif-wrap{position:relative}
+.notif-btn{background:#f3f4f6;color:var(--ink);width:38px;height:38px;padding:0;border-radius:50%;display:grid;place-items:center;position:relative}
+.notif-btn:hover{background:#e5e7eb}
+.notif-badge{position:absolute;top:-3px;right:-3px;background:var(--brand-red);color:white;font-size:10px;font-weight:800;min-width:18px;height:18px;padding:0 4px;border-radius:99px;display:grid;place-items:center;border:2px solid white}
+.notif-pane{position:absolute;right:0;top:46px;width:min(370px,92vw);background:white;border:1px solid var(--line);border-top:4px solid var(--brand-red);border-radius:13px;box-shadow:0 14px 36px #10182829;z-index:45;overflow:hidden}
+.notif-head{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;background:#fafbfc}
+.notif-head b{font-size:14px}
+.notif-head button{padding:4px 8px;font-size:11px;background:transparent;color:var(--brand-red)}
+.notif-head button:hover{background:#fff0ef}
+.notif-list{max-height:360px;overflow-y:auto}
+.notif-item{padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .12s;display:flex;gap:10px;align-items:flex-start}
+.notif-item:hover{background:#f8f9fb}
+.notif-item.unread{background:#fffdf0}
+.notif-dot{width:8px;height:8px;border-radius:50%;background:var(--brand-red);margin-top:6px;flex-shrink:0}
+.notif-item:not(.unread) .notif-dot{background:transparent}
+.notif-title{font-weight:750;font-size:13px;color:var(--ink)}
+.notif-body{font-size:12px;color:#475467;margin-top:2px}
+.notif-time{font-size:11px;color:var(--muted);margin-top:4px}
+
 .content{padding:24px;max-width:1400px;margin:auto}
 .pagehead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
 .pagehead h1{font-size:23px;margin:0;color:var(--ink)}
@@ -122,6 +144,9 @@ th{font-size:11px;color:var(--muted);text-transform:uppercase;background:#fafbfc
   .top{height:58px;padding:0 12px;background:var(--brand-red);color:white;border-bottom:3px solid var(--brand-yellow)}
   .top .muted{color:#ffffffd9}
   .top .light{background:var(--brand-yellow);color:#1a1a1a}
+  .notif-btn{background:#ffffff24;color:white}
+  .notif-badge{border-color:var(--brand-red);background:var(--brand-yellow);color:#1a1a1a}
+  .notif-pane{right:-52px}
   .content{padding:14px 11px 82px}
   .pagehead{align-items:flex-start;flex-direction:column}
   .grid{gap:8px}
@@ -206,7 +231,29 @@ th{font-size:11px;color:var(--muted);text-transform:uppercase;background:#fafbfc
         <img src="logo.png" alt="" onerror="this.style.display='none'">
         <b>Shine District Auto Centre</b>
       </div>
-      <span><small id="who" class="muted"></small> &nbsp; <button class="light" id="logoutBtn">Sign out</button></span>
+      <div class="top-right">
+        <!-- NOTIFICATION BELL & PANE -->
+        <div class="notif-wrap" id="notifWrap">
+          <button class="notif-btn" id="notifBellBtn" type="button" aria-label="Notifications" onclick="toggleNotifPane(event)">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span class="notif-badge hidden" id="notifBadge">0</span>
+          </button>
+          <div class="notif-pane hidden" id="notifPane">
+            <div class="notif-head">
+              <b>Notifications</b>
+              <button type="button" onclick="markAllNotificationsRead()">Mark all read</button>
+            </div>
+            <div class="notif-list" id="notifList">
+              <div class="empty">No notifications yet.</div>
+            </div>
+          </div>
+        </div>
+
+        <span><small id="who" class="muted"></small> &nbsp; <button class="light" id="logoutBtn">Sign out</button></span>
+      </div>
     </header>
 
     <div class="content">
@@ -427,7 +474,7 @@ const SUPABASE_URL='https://owontelkhublqnaftcws.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_fQgcCvHAOt1YMUoWpr4o9Q_9ZqyDXty';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 
-let user=null,profile=null,services=[],tickets=[],customers=[],vehicles=[],payments=[],profiles=[];
+let user=null,profile=null,services=[],tickets=[],customers=[],vehicles=[],payments=[],profiles=[],notifications=[],notifChannel=null;
 const $=id=>document.getElementById(id),
       money=n=>'KSh '+Number(n||0).toLocaleString('en-KE',{maximumFractionDigits:0}),
       now=()=>new Date().toISOString(),
@@ -435,7 +482,7 @@ const $=id=>document.getElementById(id),
       fmt=t=>t?new Date(t).toLocaleString('en-KE',{dateStyle:'short',timeStyle:'short'}):'—',
       esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),3400)}
+function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),3600)}
 function fail(e){console.error(e);toast(e?.message||'Something went wrong. Please try again.')}
 
 function canAdmin(){return profile?.role==='administrator'}
@@ -451,6 +498,126 @@ function applyRolePermissions(){
   });
   if($('dashNewBtn')) $('dashNewBtn').classList.toggle('hidden',!canFront());
   if($('boardNewBtn')) $('boardNewBtn').classList.toggle('hidden',!canFront());
+}
+
+// Close notification pane when clicking outside
+document.addEventListener('click',e=>{
+  const wrap=$('notifWrap');
+  if(wrap&&!wrap.contains(e.target)){
+    $('notifPane')?.classList.add('hidden');
+  }
+});
+
+function toggleNotifPane(e){
+  e.stopPropagation();
+  $('notifPane').classList.toggle('hidden');
+}
+
+async function loadNotifications(){
+  if(!user)return;
+  const {data,error}=await sb
+    .from('notifications')
+    .select('*')
+    .eq('recipient_id',user.id)
+    .order('created_at',{ascending:false})
+    .limit(40);
+  if(!error&&data){
+    notifications=data;
+    renderNotifications();
+  }
+}
+
+function renderNotifications(){
+  const unread=notifications.filter(n=>!n.is_read).length;
+  const badge=$('notifBadge');
+  badge.textContent=unread>99?'99+':unread;
+  badge.classList.toggle('hidden',unread===0);
+
+  $('notifList').innerHTML=notifications.length
+    ? notifications.map(n=>`
+        <div class="notif-item ${n.is_read?'':'unread'}" onclick="openNotification('${n.id}','${n.ticket_id||''}')">
+          <div class="notif-dot"></div>
+          <div>
+            <div class="notif-title">${esc(n.title)}</div>
+            <div class="notif-body">${esc(n.body)}</div>
+            <div class="notif-time">${fmt(n.created_at)}</div>
+          </div>
+        </div>
+      `).join('')
+    : '<div class="empty">No notifications yet.</div>';
+}
+
+async function openNotification(notifId,ticketId){
+  $('notifPane').classList.add('hidden');
+  const item=notifications.find(n=>n.id===notifId);
+  if(item&&!item.is_read){
+    item.is_read=true;
+    renderNotifications();
+    await sb.from('notifications').update({is_read:true}).eq('id',notifId);
+  }
+  if(ticketId){
+    await loadAll();
+    openTicket(ticketId);
+  }
+}
+
+async function markAllNotificationsRead(){
+  if(!user)return;
+  notifications.forEach(n=>n.is_read=true);
+  renderNotifications();
+  await sb.from('notifications').update({is_read:true}).eq('recipient_id',user.id).eq('is_read',false);
+}
+
+function subscribeNotifications(){
+  if(notifChannel)sb.removeChannel(notifChannel);
+  notifChannel=sb
+    .channel('staff-notifs-'+user.id)
+    .on(
+      'postgres_changes',
+      {event:'INSERT',schema:'public',table:'notifications',filter:`recipient_id=eq.${user.id}`},
+      payload=>{
+        notifications.unshift(payload.new);
+        renderNotifications();
+        toast(`🔔 ${payload.new.title}: ${payload.new.body}`);
+        loadAll();
+      }
+    )
+    .subscribe();
+}
+
+// Send in-app + email notifications helper
+async function dispatchTicketNotification({recipientIds,title,body,subject,ticketNumber,plateNumber,ticketId}){
+  const uniqueIds=[...new Set((recipientIds||[]).filter(Boolean))];
+  if(!uniqueIds.length)return;
+
+  // 1. Insert in-app notification rows
+  const rows=uniqueIds.map(rid=>({
+    recipient_id:rid,
+    ticket_id:ticketId,
+    title,
+    body
+  }));
+  const {error:insErr}=await sb.from('notifications').insert(rows);
+  if(insErr)console.error('In-app notification error:',insErr);
+
+  // Refresh own bell immediately if sender is also a recipient
+  if(uniqueIds.includes(user.id))await loadNotifications();
+
+  // 2. Dispatch email alert via Edge Function
+  const {data:mailRes,error:mailErr}=await sb.functions.invoke('notify-ticket-event',{
+    body:{
+      recipient_ids:uniqueIds,
+      subject,
+      title,
+      message:body,
+      ticket_number:ticketNumber,
+      plate_number:plateNumber,
+      app_url:window.location.origin
+    }
+  });
+  if(mailErr||mailRes?.error){
+    console.warn('Email notification warning:',mailErr||mailRes?.error);
+  }
 }
 
 $('loginForm').addEventListener('submit',async e=>{
@@ -470,8 +637,9 @@ $('loginForm').addEventListener('submit',async e=>{
 });
 
 $('logoutBtn').onclick=async()=>{
+  if(notifChannel)sb.removeChannel(notifChannel);
   await sb.auth.signOut();
-  user=null;profile=null;
+  user=null;profile=null;notifications=[];
   $('appView').classList.add('hidden');
   $('loginView').classList.remove('hidden');
 };
@@ -495,7 +663,8 @@ async function boot(){
   applyRolePermissions();
   $('loginView').classList.add('hidden');
   $('appView').classList.remove('hidden');
-  await loadAll();
+  await Promise.all([loadAll(),loadNotifications()]);
+  subscribeNotifications();
   showPage('dashboard');
 }
 
@@ -699,6 +868,20 @@ $('ticketForm').addEventListener('submit',async e=>{
     let li=await sb.from('ticket_services').insert(lines);
     if(li.error)throw li.error;
 
+    // Notify assigned attendant if selected upon creation
+    if(assignedTo){
+      const svcNames=chosen.map(s=>s.name).join(', ');
+      await dispatchTicketNotification({
+        recipientIds:[assignedTo],
+        title:`New Ticket Assigned (${plate})`,
+        body:`${profile.full_name} assigned you ticket ${num} (${plate}) for ${svcNames}.`,
+        subject:`New Wash Ticket Assigned: ${plate} (${num})`,
+        ticketNumber:num,
+        plateNumber:plate,
+        ticketId:t.data.id
+      });
+    }
+
     $('ticketForm').reset();
     $('discount').value=0;
     toast('Ticket created: '+num);
@@ -758,26 +941,62 @@ function closeModal(){$('modal').className='hidden';$('modal').innerHTML=''}
 
 async function assignTicketAttendant(id){
   try{
+    const ticket=tickets.find(x=>x.id===id);
     const attendantId=$('modalAttendantSelect').value||null;
     const {error}=await sb.from('tickets').update({assigned_to:attendantId}).eq('id',id);
     if(error)throw error;
+
+    if(attendantId&&ticket&&attendantId!==ticket.assigned_to){
+      const plate=ticket.vehicles?.plate_number||'Vehicle';
+      await dispatchTicketNotification({
+        recipientIds:[attendantId],
+        title:`Ticket Assigned (${plate})`,
+        body:`${profile.full_name} assigned you to ticket ${ticket.ticket_number} (${plate}) — ${serviceNames(ticket)}.`,
+        subject:`Ticket Assigned: ${plate} (${ticket.ticket_number})`,
+        ticketNumber:ticket.ticket_number,
+        plateNumber:plate,
+        ticketId:ticket.id
+      });
+    }
+
     await loadAll();
     openTicket(id);
-    toast(attendantId?'Attendant assigned.':'Ticket marked unassigned.');
+    toast(attendantId?'Attendant assigned & notified.':'Ticket marked unassigned.');
   }catch(e){fail(e)}
 }
 
 async function changeStatus(id,status){
   try{
+    const ticket=tickets.find(x=>x.id===id);
     let patch={status};
     if(status==='washing')patch.service_started_at=now();
     if(status==='completed')patch.service_finished_at=now();
     if(status==='closed')patch.exit_at=now();
     let {error}=await sb.from('tickets').update(patch).eq('id',id);
     if(error)throw error;
+
+    if(ticket){
+      const plate=ticket.vehicles?.plate_number||'Vehicle';
+      // Notify assigned attendant + active administrators/receptionists (excluding the person who clicked)
+      const adminFrontIds=profiles
+        .filter(p=>p.active&&['administrator','receptionist'].includes(p.role))
+        .map(p=>p.id);
+      const targets=[ticket.assigned_to,...adminFrontIds].filter(uid=>uid&&uid!==user.id);
+
+      await dispatchTicketNotification({
+        recipientIds:targets,
+        title:`Ticket ${status.toUpperCase()} (${plate})`,
+        body:`${profile.full_name} updated ticket ${ticket.ticket_number} (${plate}) status to "${status}".`,
+        subject:`Ticket Status Updated to ${status.toUpperCase()}: ${plate}`,
+        ticketNumber:ticket.ticket_number,
+        plateNumber:plate,
+        ticketId:ticket.id
+      });
+    }
+
     await loadAll();
     openTicket(id);
-    toast('Ticket updated.');
+    toast('Ticket updated & notifications sent.');
   }catch(e){fail(e)}
 }
 
@@ -881,17 +1100,39 @@ $('addStaffForm').addEventListener('submit',async e=>{
   if(!canAdmin())return toast('Administrator access required.');
   const btn=$('createStaffBtn');
   btn.disabled=true;
+
+  const staffEmail=$('staffEmail').value.trim();
+  const staffPassword=$('staffPassword').value;
+  const staffName=$('staffName').value.trim();
+  const staffRole=$('staffRole').value;
+
   try{
     const {error}=await sb.rpc('admin_create_staff',{
-      p_email:$('staffEmail').value.trim(),
-      p_password:$('staffPassword').value,
-      p_full_name:$('staffName').value.trim(),
-      p_role:$('staffRole').value
+      p_email:staffEmail,
+      p_password:staffPassword,
+      p_full_name:staffName,
+      p_role:staffRole
     });
     if(error)throw error;
+
+    const {data:mailRes,error:mailErr}=await sb.functions.invoke('send-staff-credentials',{
+      body:{
+        email:staffEmail,
+        password:staffPassword,
+        full_name:staffName,
+        role:staffRole,
+        login_url:window.location.origin
+      }
+    });
+
     $('addStaffForm').reset();
-    toast('Staff user created and assigned successfully.');
     await loadAll();
+
+    if(mailErr||mailRes?.error){
+      toast(`User created, but email failed (${mailRes?.error||mailErr.message}). Password: ${staffPassword}`);
+    }else{
+      toast(`Staff user created and credentials emailed to ${staffEmail}.`);
+    }
   }catch(err){
     fail(err);
   }finally{
