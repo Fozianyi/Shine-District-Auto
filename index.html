@@ -1,1497 +1,654 @@
 <!doctype html>
 <html lang="en">
+
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Shine District Auto Centre | SmartWash Cloud</title>
-<link rel="icon" type="image/png" href="logo.png">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
-:root{
-  --ink:#1a1a1a;
-  --muted:#667085;
-  --line:#e6e9ef;
-  --bg:#f8f9fb;
-  --brand-red:#e31e24;
-  --brand-red-dark:#b81419;
-  --brand-yellow:#fff200;
-  --brand-yellow-hover:#f2e600;
-  --green:#16865b;
-  --red:#c2413b;
-}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-button,input,select,textarea{font:inherit}
-button{cursor:pointer;border:0;border-radius:9px;padding:10px 14px;font-weight:700;transition:background .15s,transform .05s}
-button:active{transform:translateY(1px)}
-.hidden{display:none!important}
-
-/* Brand Buttons */
-.btn{background:var(--brand-red);color:white}
-.btn:hover{background:var(--brand-red-dark)}
-.gold{background:var(--brand-yellow);color:#1a1a1a;box-shadow:0 2px 6px #00000018}
-.gold:hover{background:var(--brand-yellow-hover)}
-.light{background:#eef1f6;color:#273246}
-.light:hover{background:#e2e6ee}
-.green{background:var(--green);color:white}
-.red{background:#fff0ef;color:var(--red)}
-
-/* Login Screen */
-.login{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(145deg,var(--brand-red) 0%,var(--brand-red-dark) 100%)}
-.loginbox{width:min(430px,100%);background:white;border-radius:18px;overflow:hidden;box-shadow:0 16px 40px #00000033}
-.login-banner{background:var(--brand-red);padding:26px 24px 22px;text-align:center;color:white;border-bottom:4px solid var(--brand-yellow)}
-.login-banner img,.login-banner svg{width:130px;height:130px;object-fit:contain;border-radius:12px;display:block;margin:0 auto 8px}
-.login-banner .title{font-weight:900;font-size:21px;letter-spacing:.6px;color:var(--brand-yellow);line-height:1.15;text-transform:uppercase}
-.login-banner .sub-tag{font-size:11px;letter-spacing:2px;color:white;opacity:.92;margin-top:4px;font-weight:700}
-.login-body{padding:24px 28px 28px}
-
-.field{margin:13px 0}
-.field label{display:block;font-size:12px;color:#475467;margin-bottom:6px;font-weight:650}
-.field input,.field select,.field textarea{width:100%;border:1px solid #d8dde6;border-radius:8px;padding:11px;background:white;color:var(--ink)}
-.field input:focus,.field select:focus{outline:none;border-color:var(--brand-red);box-shadow:0 0 0 3px #e31e241f}
-
-/* App Shell & Sidebar */
-.shell{display:flex;min-height:100vh}
-.side{width:242px;background:var(--brand-red);color:white;padding:18px 14px;flex-shrink:0;display:flex;flex-direction:column}
-.side-logo{text-align:center;padding:6px 8px 18px;border-bottom:1px solid #ffffff2e;margin-bottom:16px}
-.side-logo img,.side-logo svg{width:110px;height:110px;object-fit:contain;border-radius:10px;display:block;margin:0 auto 8px}
-.side-logo .brand-name{font-weight:900;font-size:15px;line-height:1.2;color:var(--brand-yellow);letter-spacing:.4px;text-transform:uppercase}
-.side-logo small{display:block;color:white;font-size:10px;letter-spacing:1.8px;margin-top:3px;opacity:.9}
-
-.nav button{display:block;width:100%;text-align:left;background:transparent;color:#ffffffeb;margin:4px 0;font-weight:650}
-.nav button:hover{background:#00000022;color:white}
-.nav button.active{background:var(--brand-yellow);color:#1a1a1a;font-weight:800;box-shadow:0 2px 8px #00000022}
-
-.main{flex:1;min-width:0}
-.top{height:64px;background:white;border-bottom:3px solid var(--brand-yellow);display:flex;align-items:center;justify-content:space-between;padding:0 24px;gap:12px;position:relative}
-.top-brand{display:flex;align-items:center;gap:10px}
-.top-brand img{width:34px;height:34px;border-radius:7px;object-fit:cover;background:var(--brand-red)}
-.top-right{display:flex;align-items:center;gap:12px}
-
-/* Notification Bell & Pane */
-.notif-wrap{position:relative}
-.notif-btn{background:#f3f4f6;color:var(--ink);width:38px;height:38px;padding:0;border-radius:50%;display:grid;place-items:center;position:relative}
-.notif-btn:hover{background:#e5e7eb}
-.notif-badge{position:absolute;top:-3px;right:-3px;background:var(--brand-red);color:white;font-size:10px;font-weight:800;min-width:18px;height:18px;padding:0 4px;border-radius:99px;display:grid;place-items:center;border:2px solid white}
-.notif-pane{position:absolute;right:0;top:46px;width:min(380px,92vw);background:white;border:1px solid var(--line);border-top:4px solid var(--brand-red);border-radius:13px;box-shadow:0 14px 36px #10182829;z-index:45;overflow:hidden}
-.notif-head{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;background:#fafbfc}
-.notif-head b{font-size:14px}
-.notif-head button{padding:4px 8px;font-size:11px;background:transparent;color:var(--brand-red)}
-.notif-head button:hover{background:#fff0ef}
-.notif-list{max-height:360px;overflow-y:auto}
-.notif-item{padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .12s;display:flex;gap:10px;align-items:flex-start}
-.notif-item:hover{background:#f8f9fb}
-.notif-item.unread{background:#fffdf0}
-.notif-dot{width:8px;height:8px;border-radius:50%;background:var(--brand-red);margin-top:6px;flex-shrink:0}
-.notif-item:not(.unread) .notif-dot{background:transparent}
-.notif-title{font-weight:750;font-size:13px;color:var(--ink)}
-.notif-body{font-size:12px;color:#475467;margin-top:2px}
-.notif-time{font-size:11px;color:var(--muted);margin-top:4px}
-
-.content{padding:24px;max-width:1400px;margin:auto}
-.pagehead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
-.pagehead h1{font-size:23px;margin:0;color:var(--ink)}
-.sub,.muted{color:var(--muted)}
-
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.card{background:white;border:1px solid var(--line);border-radius:13px;padding:16px;box-shadow:0 2px 7px #10182808}
-.grid .card{border-top:3px solid var(--brand-red)}
-.statlabel{font-size:12px;color:var(--muted);font-weight:600}
-.stat{font-size:25px;font-weight:800;margin-top:6px;color:var(--ink)}
-.section{margin-top:18px}
-.two{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}
-.dash-split{display:grid;grid-template-columns:1.45fr 1fr;gap:14px;margin-top:18px}
-.filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
-.filters .field{margin:0}
-.tablewrap{overflow:auto}
-table{width:100%;border-collapse:collapse;min-width:640px}
-th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);font-size:13px}
-th{font-size:11px;color:var(--muted);text-transform:uppercase;background:#fafbfc}
-tr.clickable{cursor:pointer;transition:background .12s}
-tr.clickable:hover{background:#fffdf2}
-
-/* Recent Activity Feed */
-.activity-list{display:flex;flex-direction:column}
-.activity-item{display:flex;gap:11px;align-items:flex-start;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:8px;transition:background .12s}
-.activity-item:last-child{border-bottom:0}
-.activity-item:hover{background:#f8f9fb}
-.act-icon{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:14px;flex-shrink:0;font-weight:800}
-.act-new{background:#fff8cc;color:#856404}
-.act-wash{background:#e9f1ff;color:#2456a6}
-.act-done{background:#e6f7ef;color:#087447}
-.act-pay{background:#fef2f2;color:var(--brand-red)}
-.act-main{flex:1;min-width:0}
-.act-title{font-size:13px;font-weight:700;color:var(--ink)}
-.act-sub{font-size:12px;color:#475467;margin-top:2px}
-.act-time{font-size:11px;color:var(--muted);margin-top:2px}
-
-.pill{display:inline-block;border-radius:20px;padding:4px 9px;background:#f1f3f6;font-size:11px;font-weight:750}
-.waiting{background:#fff8cc;color:#856404;border:1px solid #ffe866}
-.washing{background:#e9f1ff;color:#2456a6}
-.completed,.closed{background:#e6f7ef;color:#087447}
-.unassigned-pill{background:#fff0ef;color:var(--brand-red)}
-.assigned-pill{background:#eef4ff;color:#1d4ed8}
-
-.notice{background:#fff9db;color:#664d03;border-left:4px solid var(--brand-yellow);padding:11px 13px;border-radius:9px;font-size:12px;margin:12px 0}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-.services{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.service{display:flex;gap:8px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:9px;cursor:pointer}
-.service:hover{border-color:var(--brand-red);background:#fffafa}
-.service span:last-child{margin-left:auto;font-weight:700}
-
-.svc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
-.svc-row:last-child{border-bottom:0}
-.svc-actions{display:flex;align-items:center;gap:8px}
-
-.toast{position:fixed;right:18px;bottom:18px;background:#1a1a1a;border-left:4px solid var(--brand-yellow);color:white;padding:12px 16px;border-radius:9px;z-index:50;max-width:min(90vw,460px);box-shadow:0 8px 24px #00000033}
-.modal{position:fixed;inset:0;background:#10182888;z-index:30;display:grid;place-items:center;padding:12px}
-.modalbox{background:white;border-top:4px solid var(--brand-red);border-radius:13px;padding:20px;width:min(740px,100%);max-height:92vh;overflow:auto}
-.mobilebar{display:none}
-.empty{padding:24px;text-align:center;color:var(--muted)}
-
-.receipt{font:13px monospace;max-width:340px;margin:auto;color:#111;text-align:left}
-.receipt-head{text-align:center}
-.receipt-head img{width:84px;height:84px;object-fit:contain;margin:0 auto 4px;display:block;filter:grayscale(100%) contrast(140%)}
-.receipt h2{margin:4px 0;font-size:16px}
-.receipt .r{text-align:right}
-.receipt hr{border:0;border-top:1px dashed #555}
-
-.staff-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
-.staff-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.staff-controls select{border:1px solid #d8dde6;border-radius:8px;padding:6px 10px;background:white}
-
-@media(max-width:980px){.dash-split{grid-template-columns:1fr}}
-@media(max-width:850px){.grid,.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.side{width:205px}.content{padding:16px}}
-@media(max-width:620px){
-  .shell{display:block}
-  .side{display:none}
-  .top{height:58px;padding:0 12px;background:var(--brand-red);color:white;border-bottom:3px solid var(--brand-yellow)}
-  .top .muted{color:#ffffffd9}
-  .top .light{background:var(--brand-yellow);color:#1a1a1a}
-  .notif-btn{background:#ffffff24;color:white}
-  .notif-badge{border-color:var(--brand-red);background:var(--brand-yellow);color:#1a1a1a}
-  .notif-pane{right:-52px}
-  .content{padding:14px 11px 82px}
-  .pagehead{align-items:flex-start;flex-direction:column}
-  .grid{gap:8px}
-  .filters{grid-template-columns:1fr}
-  .card{padding:12px}
-  .stat{font-size:21px}
-  .mobilebar{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--brand-red);border-top:2px solid var(--brand-yellow);z-index:10;justify-content:space-around;padding:7px 2px calc(7px + env(safe-area-inset-bottom))}
-  .mobilebar button{background:transparent;color:white;font-size:10px;padding:5px}
-  .mobilebar button.active{color:var(--brand-yellow);font-weight:850}
-}
-@media print{body *{visibility:hidden!important}#printArea,#printArea *{visibility:visible!important}#printArea{position:absolute;left:0;top:0;width:100%}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Shine District Auto Centre | SmartWash Cloud</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="app.js" defer></script>
 </head>
+
 <body>
 
-<!-- LOGIN VIEW -->
-<section id="loginView" class="login">
-  <div class="loginbox">
-    <div class="login-banner">
-      <img src="logo.png" alt="Shine District Auto Centre" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
-      <svg style="display:none" viewBox="0 0 120 90" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="32" cy="44" r="14" fill="#fff"/>
-        <circle cx="48" cy="34" r="16" fill="#fff"/>
-        <circle cx="68" cy="36" r="15" fill="#fff"/>
-        <circle cx="84" cy="45" r="12" fill="#fff"/>
-        <path d="M22 62 C25 48, 42 42, 65 43 C84 44, 96 52, 100 62 L100 72 L22 72 Z" fill="#fff"/>
-        <circle cx="38" cy="72" r="9" fill="#e31e24" stroke="#fff" stroke-width="3"/>
-        <circle cx="82" cy="72" r="9" fill="#e31e24" stroke="#fff" stroke-width="3"/>
-        <path d="M25 18 L27 24 L33 26 L27 28 L25 34 L23 28 L17 26 L23 24 Z" fill="#fff200"/>
-        <path d="M92 16 L94 22 L100 24 L94 26 L92 32 L90 26 L84 24 L90 22 Z" fill="#fff200"/>
-      </svg>
-      <div class="title">SHINE DISTRICT AUTO CENTRE</div>
-      <div class="sub-tag">SMARTWASH CLOUD</div>
-    </div>
-    <div class="login-body">
-      <h2 style="margin-top:0">Staff sign in</h2>
-      <p class="muted">Sign in using the account created for your business.</p>
-      <form id="loginForm">
-        <div class="field"><label>Email address</label><input id="email" type="email" autocomplete="username" required></div>
-        <div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required></div>
-        <button class="btn" style="width:100%;margin-top:6px" id="loginBtn">Sign in</button>
-      </form>
-      <p class="muted" style="font-size:11px;margin-top:16px;margin-bottom:0">Staff accounts are managed by your administrator. Public registration is disabled.</p>
-      <div id="loginError" class="notice hidden"></div>
-    </div>
-  </div>
-</section>
-
-<!-- MAIN APP VIEW -->
-<div id="appView" class="shell hidden">
-  <aside class="side">
-    <div class="side-logo">
-      <img src="logo.png" alt="Shine District Auto Centre" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
-      <svg style="display:none" viewBox="0 0 120 90" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="32" cy="44" r="14" fill="#fff"/>
-        <circle cx="48" cy="34" r="16" fill="#fff"/>
-        <circle cx="68" cy="36" r="15" fill="#fff"/>
-        <circle cx="84" cy="45" r="12" fill="#fff"/>
-        <path d="M22 62 C25 48, 42 42, 65 43 C84 44, 96 52, 100 62 L100 72 L22 72 Z" fill="#fff"/>
-        <circle cx="38" cy="72" r="9" fill="#e31e24" stroke="#fff" stroke-width="3"/>
-        <circle cx="82" cy="72" r="9" fill="#e31e24" stroke="#fff" stroke-width="3"/>
-        <path d="M25 18 L27 24 L33 26 L27 28 L25 34 L23 28 L17 26 L23 24 Z" fill="#fff200"/>
-        <path d="M92 16 L94 22 L100 24 L94 26 L92 32 L90 26 L84 24 L90 22 Z" fill="#fff200"/>
-      </svg>
-      <div class="brand-name">SHINE DISTRICT<br>AUTO CENTRE</div>
-      <small>SMARTWASH CLOUD</small>
-    </div>
-    <nav class="nav" id="nav">
-      <button class="active" data-page="dashboard">▦ &nbsp;Dashboard</button>
-      <button data-page="new" data-role="front">＋ &nbsp;New vehicle / ticket</button>
-      <button data-page="vehicles">▣ &nbsp;Vehicle board</button>
-      <button data-page="customers">♙ &nbsp;Customers</button>
-      <button data-page="services" data-role="admin">☷ &nbsp;Services & prices</button>
-      <button data-page="reports" data-role="admin">▤ &nbsp;Ticket & sales reports</button>
-      <button data-page="staff" data-role="admin">♧ &nbsp;Staff management</button>
-    </nav>
-  </aside>
-
-  <main class="main">
-    <header class="top">
-      <div class="top-brand">
-        <img src="logo.png" alt="" onerror="this.style.display='none'">
-        <b>Shine District Auto Centre</b>
+  <!-- LOGIN VIEW -->
+  <section id="loginView" class="login">
+    <div class="loginbox">
+      <div class="login-banner">
+        <img src="logo.png" alt="Shine District Auto Centre"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+        <svg style="display:none" viewBox="0 0 120 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="32" cy="44" r="14" fill="#fff" />
+          <circle cx="48" cy="34" r="16" fill="#fff" />
+          <circle cx="68" cy="36" r="15" fill="#fff" />
+          <circle cx="84" cy="45" r="12" fill="#fff" />
+          <path d="M22 62 C25 48, 42 42, 65 43 C84 44, 96 52, 100 62 L100 72 L22 72 Z" fill="#fff" />
+          <circle cx="38" cy="72" r="9" fill="#e31e24" stroke="#fff" stroke-width="3" />
+          <circle cx="82" cy="72" r="9" fill="#e31e24" stroke="#fff" stroke-width="3" />
+          <path d="M25 18 L27 24 L33 26 L27 28 L25 34 L23 28 L17 26 L23 24 Z" fill="#fff200" />
+          <path d="M92 16 L94 22 L100 24 L94 26 L92 32 L90 26 L84 24 L90 22 Z" fill="#fff200" />
+        </svg>
+        <div class="title">SHINE DISTRICT AUTO CENTRE</div>
+        <div class="sub-tag">SMARTWASH CLOUD</div>
       </div>
-      <div class="top-right">
-        <!-- NOTIFICATION BELL & PANE -->
-        <div class="notif-wrap" id="notifWrap">
-          <button class="notif-btn" id="notifBellBtn" type="button" aria-label="Notifications" onclick="toggleNotifPane(event)">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-            </svg>
-            <span class="notif-badge hidden" id="notifBadge">0</span>
+      <div class="login-body">
+        <h2 style="margin-top:0">Staff sign in</h2>
+        <p class="muted">Sign in using the account created for your business.</p>
+        <form id="loginForm">
+          <div class="field">
+            <label for="email">Email address</label>
+            <input id="email" type="email" autocomplete="username" required>
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <div class="input-group">
+              <input id="password" type="password" autocomplete="current-password" required>
+              <button type="button" class="light btn-sm" id="toggleLoginPass" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <button class="btn" style="width:100%;margin-top:6px" id="loginBtn">Sign in</button>
+        </form>
+        <p class="muted" style="font-size:11px;margin-top:16px;margin-bottom:0">Staff accounts are managed by your
+          administrator. Public registration is disabled.</p>
+        <div id="loginError" class="notice danger hidden"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN APP VIEW -->
+  <div id="appView" class="shell hidden">
+    <aside class="side">
+      <div class="side-logo">
+        <img src="logo.png" alt="Shine District Auto Centre"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+        <svg style="display:none" viewBox="0 0 120 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="32" cy="44" r="14" fill="#fff" />
+          <circle cx="48" cy="34" r="16" fill="#fff" />
+          <circle cx="68" cy="36" r="15" fill="#fff" />
+          <circle cx="84" cy="45" r="12" fill="#fff" />
+          <path d="M22 62 C25 48, 42 42, 65 43 C84 44, 96 52, 100 62 L100 72 L22 72 Z" fill="#fff" />
+          <circle cx="38" cy="72" r="9" fill="#e31e24" stroke="#fff" stroke-width="3" />
+          <circle cx="82" cy="72" r="9" fill="#e31e24" stroke="#fff" stroke-width="3" />
+          <path d="M25 18 L27 24 L33 26 L27 28 L25 34 L23 28 L17 26 L23 24 Z" fill="#fff200" />
+          <path d="M92 16 L94 22 L100 24 L94 26 L92 32 L90 26 L84 24 L90 22 Z" fill="#fff200" />
+        </svg>
+        <div class="brand-name">SHINE DISTRICT<br>AUTO CENTRE</div>
+        <small>SMARTWASH CLOUD</small>
+      </div>
+      <nav class="nav" id="nav">
+        <button class="active" data-page="dashboard" data-perm="page_dashboard">&#9638; &nbsp;Dashboard</button>
+        <button data-page="new" data-perm="page_new">&#65291; &nbsp;New vehicle / ticket</button>
+        <button data-page="vehicles" data-perm="page_vehicles">&#9635; &nbsp;Vehicle board</button>
+        <button data-page="customers" data-perm="page_customers">&#9817; &nbsp;Customers</button>
+        <button data-page="shifts" data-perm="page_shifts">&#9201; &nbsp;Shifts &amp; commissions</button>
+        <button data-page="services" data-perm="page_services">&#9783; &nbsp;Services &amp; prices</button>
+        <button data-page="reports" data-perm="page_reports">&#9636; &nbsp;Ticket &amp; sales reports</button>
+        <button data-page="staff" data-perm="page_staff">&#9831; &nbsp;Staff management</button>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <header class="top">
+        <div class="top-brand">
+          <img src="logo.png" alt="" onerror="this.style.display='none'">
+          <div class="top-brand-text">
+            <b>Shine District Auto Centre</b>
+            <small id="topGreeting" class="top-greeting"></small>
+          </div>
+        </div>
+        <div class="top-right">
+          <button type="button" class="shift-chip" id="topShiftBtn" data-action="go-shifts"
+            title="Manage shift clock-in / clock-out">
+            <span class="shift-dot"></span>
+            <span id="topShiftLabel">Off shift</span>
           </button>
-          <div class="notif-pane hidden" id="notifPane">
-            <div class="notif-head">
-              <b>Notifications</b>
-              <button type="button" onclick="markAllNotificationsRead()">Mark all read</button>
-            </div>
-            <div class="notif-list" id="notifList">
-              <div class="empty">No notifications yet.</div>
-            </div>
-          </div>
-        </div>
 
-        <span><small id="who" class="muted"></small> &nbsp; <button class="light" id="logoutBtn">Sign out</button></span>
-      </div>
-    </header>
-
-    <div class="content">
-      <!-- DASHBOARD -->
-      <section id="page-dashboard" class="page">
-        <div class="pagehead">
-          <div><h1>Dashboard</h1><div class="sub" id="todayLabel"></div></div>
-          <button class="gold" id="dashNewBtn" onclick="showPage('new')">＋ Register vehicle</button>
-        </div>
-        <div class="grid">
-          <div class="card"><div class="statlabel">Vehicles today</div><div class="stat" id="carsToday">0</div></div>
-          <div class="card"><div class="statlabel">Sales today</div><div class="stat" id="salesToday">KSh 0</div></div>
-          <div class="card"><div class="statlabel">Currently on site</div><div class="stat" id="onsite">0</div></div>
-          <div class="card"><div class="statlabel">Unassigned active tickets</div><div class="stat" id="unassignedOnSite">0</div></div>
-        </div>
-        <div class="dash-split">
-          <div class="card">
-            <h3>Vehicles currently on site</h3>
-            <div class="tablewrap" id="dashVehicles"></div>
-          </div>
-          <div class="card">
-            <h3>Recent activities</h3>
-            <div class="activity-list" id="dashActivities"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- NEW TICKET -->
-      <section id="page-new" class="page hidden">
-        <div class="pagehead">
-          <div><h1>Register vehicle</h1><div class="sub">Create a cloud ticket for an arriving vehicle.</div></div>
-        </div>
-        <div class="notice">Number plates are entered manually. Camera/ANPR is not connected in this release.</div>
-        <div class="card">
-          <form id="ticketForm">
-            <div class="two">
-              <div class="field"><label>Vehicle number plate *</label><input id="plate" required placeholder="KDA 123A" style="text-transform:uppercase"></div>
-              <div class="field"><label>Customer name</label><input id="customer" placeholder="Customer name"></div>
-              <div class="field"><label>Phone</label><input id="phone" placeholder="07xx xxx xxx"></div>
-              <div class="field"><label>Vehicle make / model and colour</label><input id="vehicle" placeholder="Toyota Premio, white"></div>
-            </div>
-            <div class="field">
-              <label>Services *</label>
-              <div id="serviceChoices" class="services"></div>
-            </div>
-            <div class="two">
-              <div class="field">
-                <label>Assign Attendant (Optional)</label>
-                <select id="assignAttendant"></select>
+          <!-- NOTIFICATION BELL & PANE -->
+          <div class="notif-wrap" id="notifWrap">
+            <button class="notif-btn" id="notifBellBtn" type="button" aria-label="Notifications">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              <span class="notif-badge hidden" id="notifBadge">0</span>
+            </button>
+            <div class="notif-pane hidden" id="notifPane">
+              <div class="notif-head">
+                <b>Notifications</b>
+                <button type="button" id="markAllReadBtn">Mark all read</button>
               </div>
-              <div class="field"><label>Discount (KSh)</label><input id="discount" type="number" min="0" value="0"></div>
-            </div>
-            <div class="field"><label>Notes</label><input id="notes" placeholder="Optional notes"></div>
-            <button class="btn">Create ticket</button>
-          </form>
-        </div>
-      </section>
-
-      <!-- VEHICLE BOARD -->
-      <section id="page-vehicles" class="page hidden">
-        <div class="pagehead">
-          <div><h1>Vehicle board</h1><div class="sub">Shared tickets from your Supabase database.</div></div>
-          <button class="gold" id="boardNewBtn" onclick="showPage('new')">＋ New ticket</button>
-        </div>
-        <div class="card">
-          <div class="filters">
-            <div class="field">
-              <label>Assignment</label>
-              <select id="boardAssignFilter" onchange="renderVehicles()">
-                <option value="all">All tickets</option>
-                <option value="assigned">Assigned only</option>
-                <option value="unassigned">Unassigned only</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>Attendant</label>
-              <select id="boardAttendantFilter" onchange="renderVehicles()">
-                <option value="all">All attendants</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>Ticket Status</label>
-              <select id="boardStatusFilter" onchange="renderVehicles()">
-                <option value="all">All statuses</option>
-                <option value="waiting">Waiting</option>
-                <option value="washing">Washing</option>
-                <option value="completed">Completed</option>
-                <option value="closed">Closed</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>Search plate / ticket</label>
-              <input id="boardSearch" placeholder="e.g. KDA 123A" oninput="renderVehicles()">
+              <div class="notif-list" id="notifList">
+                <div class="empty">No notifications yet.</div>
+              </div>
             </div>
           </div>
-          <div class="tablewrap" id="allVehicles"></div>
-        </div>
-      </section>
 
-      <!-- CUSTOMERS -->
-      <section id="page-customers" class="page hidden">
-        <div class="pagehead">
-          <div><h1>Customers & visit history</h1><div class="sub">Click any customer or vehicle row to view their full service history.</div></div>
-        </div>
-        <div class="card">
-          <div class="field"><label>Search by plate, customer name, or phone</label><input id="customerSearch" placeholder="Search..." oninput="renderCustomers()"></div>
-          <div id="customerList" class="tablewrap"></div>
-        </div>
-      </section>
-
-      <!-- SERVICES (ADMIN ONLY) -->
-      <section id="page-services" class="page hidden">
-        <div class="pagehead">
-          <div><h1>Services & pricing</h1><div class="sub">Edit prices, rename services, or add new packages.</div></div>
-        </div>
-        <div class="two">
-          <div class="card"><h3>Current services</h3><div id="serviceList"></div></div>
-          <div class="card" id="addServiceCard">
-            <h3>Add a service</h3>
-            <form id="serviceForm">
-              <div class="field"><label>Service name</label><input id="serviceName" required placeholder="e.g. Full Body Wash + Vacuum"></div>
-              <div class="field"><label>Price (KSh)</label><input id="servicePrice" type="number" min="0" required placeholder="500"></div>
-              <button class="btn">Add service</button>
-            </form>
-          </div>
-        </div>
-      </section>
-
-      <!-- REPORTS (ADMIN ONLY) -->
-      <section id="page-reports" class="page hidden">
-        <div class="pagehead">
-          <div><h1>Ticket & sales reports</h1><div class="sub">Filter tickets by assignment, attendant, status, and payment records.</div></div>
-        </div>
-        <div class="grid">
-          <div class="card"><div class="statlabel">Filtered revenue</div><div class="stat" id="allRevenue">KSh 0</div></div>
-          <div class="card"><div class="statlabel">Filtered tickets</div><div class="stat" id="allTickets">0</div></div>
-          <div class="card"><div class="statlabel">Assigned tickets</div><div class="stat" id="assignedCount">0</div></div>
-          <div class="card"><div class="statlabel">Unassigned tickets</div><div class="stat" id="unassignedCount">0</div></div>
-        </div>
-        <div class="section card">
-          <div class="filters">
-            <div class="field">
-              <label>Assignment Filter</label>
-              <select id="repAssignFilter" onchange="renderReports()">
-                <option value="all">All (Assigned & Unassigned)</option>
-                <option value="assigned">Assigned Tickets</option>
-                <option value="unassigned">Unassigned Tickets</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>Filter by Attendant</label>
-              <select id="repAttendantFilter" onchange="renderReports()">
-                <option value="all">All Attendants</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>Filter by Status</label>
-              <select id="repStatusFilter" onchange="renderReports()">
-                <option value="all">All Statuses</option>
-                <option value="waiting">Waiting</option>
-                <option value="washing">Washing</option>
-                <option value="completed">Completed</option>
-                <option value="closed">Closed</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>Date / Search</label>
-              <input id="repSearch" placeholder="Plate, ticket #, or YYYY-MM-DD" oninput="renderReports()">
+          <div class="profile-wrap" id="profileWrap">
+            <button type="button" class="profile-btn" id="profileMenuBtn" aria-haspopup="menu" aria-expanded="false">
+              <span class="profile-avatar" id="profileAvatar">--</span>
+              <span id="who" class="who-wrap muted"></span>
+              <span class="profile-caret" aria-hidden="true">&#9662;</span>
+            </button>
+            <div class="profile-pane hidden" id="profileMenu" role="menu">
+              <div class="profile-pane-head">
+                <b id="profileMenuName">—</b>
+                <div class="muted" id="profileMenuEmail" style="font-size:11px;overflow-wrap:anywhere">—</div>
+              </div>
+              <button type="button" class="profile-item" id="viewProfileBtn" role="menuitem">&#128100; &nbsp;View
+                profile</button>
+              <button type="button" class="profile-item danger" id="logoutBtn" role="menuitem">&#9211; &nbsp;Sign
+                out</button>
             </div>
           </div>
-          <div class="tablewrap" id="reportTable"></div>
         </div>
-      </section>
+      </header>
 
-      <!-- STAFF MANAGEMENT (ADMIN ONLY) -->
-      <section id="page-staff" class="page hidden">
-        <div class="pagehead">
-          <div><h1>Staff management</h1><div class="sub">Create new staff accounts and assign roles directly.</div></div>
-        </div>
-        <div class="two">
-          <div class="card">
-            <h3>Add new staff user</h3>
-            <form id="addStaffForm">
-              <div class="field"><label>Full name *</label><input id="staffName" required placeholder="e.g. John Kamau"></div>
-              <div class="field"><label>Email address *</label><input id="staffEmail" type="email" required placeholder="john@shinedistrict.co.ke"></div>
-              <div class="field"><label>Temporary password *</label><input id="staffPassword" type="password" minlength="6" required placeholder="Min. 6 characters"></div>
-              <div class="field">
-                <label>Assign role *</label>
-                <select id="staffRole" required>
-                  <option value="attendant">Attendant (Car Wash Staff)</option>
-                  <option value="receptionist">Receptionist (Front Desk)</option>
-                  <option value="cashier">Cashier (Payments)</option>
-                  <option value="administrator">Administrator (Full Access)</option>
+      <div class="content">
+        <!-- DASHBOARD -->
+        <section id="page-dashboard" class="page">
+          <div class="pagehead">
+            <div>
+              <h1>Dashboard</h1>
+              <div class="sub" id="todayLabel"></div>
+            </div>
+            <button class="gold" id="dashNewBtn" type="button">&#65291; Register vehicle</button>
+          </div>
+          <div class="grid">
+            <div class="card">
+              <div class="statlabel">Vehicles today</div>
+              <div class="stat" id="carsToday">0</div>
+            </div>
+            <div class="card">
+              <div class="statlabel">Sales today</div>
+              <div class="stat" id="salesToday">KSh 0</div>
+            </div>
+            <div class="card">
+              <div class="statlabel">Currently on site</div>
+              <div class="stat" id="onsite">0</div>
+            </div>
+            <div class="card">
+              <div class="statlabel">Unassigned active tickets</div>
+              <div class="stat" id="unassignedOnSite">0</div>
+            </div>
+          </div>
+
+          <!-- ADMIN ONLY: HIGHEST SELLING SERVICES CHART -->
+          <div class="section card hidden" id="adminTopServicesCard">
+            <div class="pagehead" style="margin-bottom:10px">
+              <div>
+                <h3 style="margin:0">Highest-Selling Services</h3>
+                <div class="sub" id="topServicesSub">Top wash packages by revenue (excluding cancelled tickets)</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                <div class="preset-bar" style="margin:0">
+                  <button type="button" class="preset-btn active" data-svc-period="month">This Month</button>
+                  <button type="button" class="preset-btn" data-svc-period="week">This Week</button>
+                  <button type="button" class="preset-btn" data-svc-period="today">Today</button>
+                  <button type="button" class="preset-btn" data-svc-period="all">All Loaded</button>
+                </div>
+                <select id="topServicesMetric"
+                  style="border:1px solid #d8dde6;border-radius:8px;padding:5px 9px;font-size:12px;background:white">
+                  <option value="revenue">By Revenue (KSh)</option>
+                  <option value="count">By Wash Count</option>
                 </select>
               </div>
-              <button class="btn" id="createStaffBtn">Create & assign user</button>
+            </div>
+            <div id="topServicesChart"></div>
+          </div>
+
+          <div class="section card">
+            <h3 style="margin-top:0">Vehicles currently on site</h3>
+            <div class="tablewrap" id="dashVehicles"></div>
+          </div>
+          <div class="section card">
+            <h3 style="margin-top:0">Recent activity</h3>
+            <div id="dashActivities"></div>
+          </div>
+        </section>
+
+        <!-- NEW TICKET -->
+        <section id="page-new" class="page hidden">
+          <div class="pagehead">
+            <div>
+              <h1>Register vehicle</h1>
+              <div class="sub">Create a cloud ticket for an arriving vehicle.</div>
+            </div>
+          </div>
+
+          <!-- ANPR GATE & CAMERA INTEGRATION -->
+          <div class="card anpr-card" id="anprPanel">
+            <div class="anpr-head">
+              <div class="anpr-title-wrap">
+                <b>ANPR Gate &amp; Camera</b>
+                <span class="pill anpr-status-pill standby" id="anprStatusPill">Standby (Hardware Pending)</span>
+                <small class="muted" id="anprGateLabel">Entry Gate 1</small>
+              </div>
+              <div class="anpr-actions">
+                <button type="button" class="gold btn-sm" id="anprCaptureBtn">&#128247; Camera / Scan Plate</button>
+                <button type="button" class="light btn-sm" id="anprSimulateBtn">&#9889; Simulate Gate Read</button>
+                <button type="button" class="light btn-sm hidden" id="anprConfigBtn" data-role="admin">&#9881; ANPR
+                  Settings</button>
+              </div>
+            </div>
+            <div class="muted" style="font-size:12px;margin-top:6px" id="anprHelperText">
+              Ready for ANPR hardware or webhook integration. Use device camera capture, simulate a gate read, or enable
+              the Supabase <code>anpr_events</code> live feed in ANPR Settings once hardware is selected.
+            </div>
+            <div id="anprQueue" class="anpr-queue"></div>
+          </div>
+
+          <div class="card">
+            <form id="ticketForm">
+              <div class="two">
+                <div class="field">
+                  <label for="plate">Vehicle number plate *</label>
+                  <div class="input-group">
+                    <input id="plate" required maxlength="18" placeholder="KDA 123A" style="text-transform:uppercase"
+                      autocomplete="off">
+                    <button type="button" class="light btn-sm" id="plateScanBtn"
+                      title="Capture plate via camera or photo">&#128247; Scan</button>
+                  </div>
+                  <small id="plateLookupHint" class="muted"></small>
+                </div>
+                <div class="field"><label for="customer">Customer name</label><input id="customer" maxlength="100"
+                    placeholder="Customer name"></div>
+                <div class="field"><label for="phone">Phone</label><input id="phone" maxlength="25"
+                    placeholder="07xx xxx xxx"></div>
+                <div class="field"><label for="vehicle">Vehicle make / model and colour</label><input id="vehicle"
+                    maxlength="100" placeholder="Toyota Premio, white"></div>
+              </div>
+              <div class="field">
+                <label>Services *</label>
+                <div id="serviceChoices" class="services"></div>
+              </div>
+              <div class="two">
+                <div class="field">
+                  <label for="assignAttendant">Assign Attendant (Optional)</label>
+                  <select id="assignAttendant"></select>
+                </div>
+                <div class="field"><label for="discount">Discount (KSh)</label><input id="discount" type="number"
+                    min="0" step="1" value="0"></div>
+              </div>
+              <div class="field"><label for="notes">Notes</label><input id="notes" maxlength="300"
+                  placeholder="Optional notes"></div>
+              <div class="ticket-summary-bar" id="newTicketSummary">
+                <span>Selected: <b id="newSvcCount">0</b> service(s)</span>
+                <span>Subtotal: <b id="newSubtotal">KSh 0</b></span>
+                <span>Discount: <b id="newDiscountPreview">KSh 0</b></span>
+                <span>Total: <b id="newTotalPreview" style="color:var(--brand-red);font-size:16px">KSh 0</b></span>
+              </div>
+              <button class="btn" id="createTicketBtn" type="submit">Create ticket</button>
             </form>
           </div>
+        </section>
+
+        <!-- VEHICLE BOARD -->
+        <section id="page-vehicles" class="page hidden">
+          <div class="pagehead">
+            <div>
+              <h1>Vehicle board</h1>
+              <div class="sub">Shared tickets from your Supabase database.</div>
+            </div>
+            <button class="gold" id="boardNewBtn" type="button">&#65291; New ticket</button>
+          </div>
           <div class="card">
-            <h3>Active & inactive staff directory</h3>
-            <div id="staffList"></div>
+            <div class="filters">
+              <div class="field">
+                <label for="boardAssignFilter">Assignment</label>
+                <select id="boardAssignFilter">
+                  <option value="all">All tickets</option>
+                  <option value="assigned">Assigned only</option>
+                  <option value="unassigned">Unassigned only</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="boardAttendantFilter">Attendant</label>
+                <select id="boardAttendantFilter">
+                  <option value="all">All attendants</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="boardStatusFilter">Ticket Status</label>
+                <select id="boardStatusFilter">
+                  <option value="all">All statuses</option>
+                  <option value="waiting">Waiting</option>
+                  <option value="washing">Washing</option>
+                  <option value="completed">Completed</option>
+                  <option value="closed">Closed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="boardSearch">Search plate / ticket</label>
+                <input id="boardSearch" placeholder="e.g. KDA 123A">
+              </div>
+            </div>
+            <div class="tablewrap" id="allVehicles"></div>
           </div>
-        </div>
-      </section>
-    </div>
-  </main>
-</div>
+        </section>
 
-<nav class="mobilebar" id="mobileNav">
-  <button class="active" data-page="dashboard">▦ Home</button>
-  <button data-page="new" data-role="front">＋ New</button>
-  <button data-page="vehicles">▣ Vehicles</button>
-  <button data-page="customers">♙ Clients</button>
-  <button data-page="reports" data-role="admin">▤ Reports</button>
-  <button data-page="staff" data-role="admin">♧ Staff</button>
-</nav>
-
-<div id="modal" class="hidden"></div>
-<div id="printArea" class="hidden"></div>
-<div id="toast" class="toast hidden"></div>
-
-<script>
-const SUPABASE_URL='https://owontelkhublqnaftcws.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY='sb_publishable_fQgcCvHAOt1YMUoWpr4o9Q_9ZqyDXty';
-const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
-
-let user=null,profile=null,services=[],tickets=[],customers=[],vehicles=[],payments=[],profiles=[],notifications=[],notifChannel=null;
-const $=id=>document.getElementById(id),
-      money=n=>'KSh '+Number(n||0).toLocaleString('en-KE',{maximumFractionDigits:0}),
-      now=()=>new Date().toISOString(),
-      today=()=>new Date().toLocaleDateString('en-CA'),
-      fmt=t=>t?new Date(t).toLocaleString('en-KE',{dateStyle:'short',timeStyle:'short'}):'—',
-      esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-
-function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),3600)}
-function fail(e){console.error(e);toast(e?.message||'Something went wrong. Please try again.')}
-
-function canAdmin(){return profile?.role==='administrator'}
-function canFront(){return ['administrator','receptionist'].includes(profile?.role)}
-function canPay(){return ['administrator','cashier'].includes(profile?.role)}
-
-function applyRolePermissions(){
-  document.querySelectorAll('[data-role="admin"]').forEach(el=>{
-    el.classList.toggle('hidden',!canAdmin());
-  });
-  document.querySelectorAll('[data-role="front"]').forEach(el=>{
-    el.classList.toggle('hidden',!canFront());
-  });
-  if($('dashNewBtn')) $('dashNewBtn').classList.toggle('hidden',!canFront());
-  if($('boardNewBtn')) $('boardNewBtn').classList.toggle('hidden',!canFront());
-}
-
-// Notification Pane
-document.addEventListener('click',e=>{
-  const wrap=$('notifWrap');
-  if(wrap&&!wrap.contains(e.target)){
-    $('notifPane')?.classList.add('hidden');
-  }
-});
-
-function toggleNotifPane(e){
-  e.stopPropagation();
-  $('notifPane').classList.toggle('hidden');
-}
-
-async function loadNotifications(){
-  if(!user)return;
-  const {data,error}=await sb
-    .from('notifications')
-    .select('*')
-    .eq('recipient_id',user.id)
-    .order('created_at',{ascending:false})
-    .limit(50);
-  if(!error&&data){
-    notifications=data;
-    renderNotifications();
-  }
-}
-
-function renderNotifications(){
-  const unread=notifications.filter(n=>!n.is_read).length;
-  const badge=$('notifBadge');
-  badge.textContent=unread>99?'99+':unread;
-  badge.classList.toggle('hidden',unread===0);
-
-  $('notifList').innerHTML=notifications.length
-    ? notifications.map(n=>`
-        <div class="notif-item ${n.is_read?'':'unread'}" onclick="openNotification('${n.id}','${n.ticket_id||''}')">
-          <div class="notif-dot"></div>
-          <div>
-            <div class="notif-title">${esc(n.title)}</div>
-            <div class="notif-body">${esc(n.body)}</div>
-            <div class="notif-time">${fmt(n.created_at)}</div>
+        <!-- CUSTOMERS -->
+        <section id="page-customers" class="page hidden">
+          <div class="pagehead">
+            <div>
+              <h1>Customers &amp; visit history</h1>
+              <div class="sub">Click any customer or vehicle row to view their full service history.</div>
+            </div>
           </div>
-        </div>
-      `).join('')
-    : '<div class="empty">No notifications yet.</div>';
-}
-
-async function openNotification(notifId,ticketId){
-  $('notifPane').classList.add('hidden');
-  const item=notifications.find(n=>n.id===notifId);
-  if(item&&!item.is_read){
-    item.is_read=true;
-    renderNotifications();
-    await sb.from('notifications').update({is_read:true}).eq('id',notifId);
-  }
-  if(ticketId){
-    await loadAll();
-    openTicket(ticketId);
-  }
-}
-
-async function markAllNotificationsRead(){
-  if(!user)return;
-  notifications.forEach(n=>n.is_read=true);
-  renderNotifications();
-  await sb.from('notifications').update({is_read:true}).eq('recipient_id',user.id).eq('is_read',false);
-}
-
-function subscribeNotifications(){
-  if(notifChannel)sb.removeChannel(notifChannel);
-  notifChannel=sb
-    .channel('staff-notifs-'+user.id)
-    .on(
-      'postgres_changes',
-      {event:'INSERT',schema:'public',table:'notifications',filter:`recipient_id=eq.${user.id}`},
-      payload=>{
-        if(!notifications.some(n=>n.id===payload.new.id)){
-          notifications.unshift(payload.new);
-          renderNotifications();
-          toast(`🔔 ${payload.new.title}: ${payload.new.body}`);
-        }
-        loadAll();
-      }
-    )
-    .subscribe();
-}
-
-function getRelevantStaffIds(roles,extraIds=[]){
-  const roleIds=profiles
-    .filter(p=>p.active&&roles.includes(p.role))
-    .map(p=>p.id);
-  return [...new Set([...roleIds,...extraIds])].filter(uid=>uid&&uid!==user.id);
-}
-
-async function dispatchTicketNotification({recipientIds,title,body,subject,ticketNumber,plateNumber}){
-  const uniqueIds=[...new Set((recipientIds||[]).filter(uid=>uid&&uid!==user.id))];
-  if(!uniqueIds.length)return;
-
-  const {data:mailRes,error:mailErr}=await sb.functions.invoke('notify-ticket-event',{
-    body:{
-      recipient_ids:uniqueIds,
-      subject,
-      title,
-      message:body,
-      ticket_number:ticketNumber,
-      plate_number:plateNumber,
-      app_url:window.location.origin
-    }
-  });
-  if(mailErr||mailRes?.error){
-    console.warn('Email notification warning:',mailErr||mailRes?.error);
-  }
-}
-
-// Auth
-$('loginForm').addEventListener('submit',async e=>{
-  e.preventDefault();
-  $('loginBtn').disabled=true;
-  $('loginError').classList.add('hidden');
-  try{
-    const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
-    if(error)throw error;
-    await boot();
-  }catch(err){
-    $('loginError').textContent=err.message;
-    $('loginError').classList.remove('hidden');
-  }finally{
-    $('loginBtn').disabled=false;
-  }
-});
-
-$('logoutBtn').onclick=async()=>{
-  if(notifChannel)sb.removeChannel(notifChannel);
-  await sb.auth.signOut();
-  user=null;profile=null;notifications=[];
-  $('appView').classList.add('hidden');
-  $('loginView').classList.remove('hidden');
-};
-
-sb.auth.onAuthStateChange((event)=>{
-  if(event==='SIGNED_OUT'){
-    $('appView').classList.add('hidden');
-    $('loginView').classList.remove('hidden');
-  }
-});
-
-async function boot(){
-  const {data:{user:u},error}=await sb.auth.getUser();
-  if(error||!u){$('loginView').classList.remove('hidden');return}
-  user=u;
-  const p=await sb.from('profiles').select('*').eq('id',user.id).single();
-  if(p.error)throw p.error;
-  if(!p.data.active)throw new Error('Your staff account is inactive. Contact the administrator.');
-  profile=p.data;
-  $('who').textContent=`${profile.full_name} · ${profile.role}`;
-  applyRolePermissions();
-  $('loginView').classList.add('hidden');
-  $('appView').classList.remove('hidden');
-  await Promise.all([loadAll(),loadNotifications()]);
-  subscribeNotifications();
-  showPage('dashboard');
-}
-
-async function loadAll(){
-  const [s,t,c,v,pr]=await Promise.all([
-    sb.from('services').select('*').eq('active',true).order('name'),
-    sb.from('tickets').select('*,vehicles(*),customers(*),ticket_services(*)').order('entry_at',{ascending:false}).limit(500),
-    sb.from('customers').select('*').order('created_at',{ascending:false}).limit(500),
-    sb.from('vehicles').select('*').limit(500),
-    sb.from('profiles').select('id,full_name,role,active,created_at').order('full_name')
-  ]);
-  for(const x of [s,t,c,v,pr])if(x.error)throw x.error;
-  services=s.data||[];
-  tickets=t.data||[];
-  customers=c.data||[];
-  vehicles=v.data||[];
-  profiles=pr.data||[];
-
-  // Fetch recent payments for dashboard activity & payment totals
-  const p=await sb.from('payments').select('*').order('paid_at',{ascending:false}).limit(1000);
-  if(!p.error){
-    payments=p.data||[];
-  }else{
-    payments=[];
-  }
-
-  populateAttendantDropdowns();
-  renderAll();
-}
-
-function getAttendantName(attendantId){
-  if(!attendantId)return null;
-  const st=profiles.find(p=>p.id===attendantId);
-  return st?st.full_name:'Assigned Staff';
-}
-
-function populateAttendantDropdowns(){
-  const activeStaff=profiles.filter(p=>p.active);
-  const assignSelect=$('assignAttendant');
-  if(assignSelect){
-    assignSelect.innerHTML=`<option value="">-- Unassigned --</option>`+
-      activeStaff.map(p=>`<option value="${p.id}">${esc(p.full_name)} (${esc(p.role)})</option>`).join('');
-  }
-
-  const filterHtml=`<option value="all">All attendants</option>`+
-    profiles.map(p=>`<option value="${p.id}">${esc(p.full_name)}</option>`).join('');
-
-  if($('boardAttendantFilter')){
-    const cur=$('boardAttendantFilter').value;
-    $('boardAttendantFilter').innerHTML=filterHtml;
-    if([...$('boardAttendantFilter').options].some(o=>o.value===cur)) $('boardAttendantFilter').value=cur;
-  }
-  if($('repAttendantFilter')){
-    const cur=$('repAttendantFilter').value;
-    $('repAttendantFilter').innerHTML=filterHtml;
-    if([...$('repAttendantFilter').options].some(o=>o.value===cur)) $('repAttendantFilter').value=cur;
-  }
-}
-
-function showPage(p){
-  const adminPages=['services','reports','staff'];
-  if(adminPages.includes(p)&&!canAdmin()){
-    toast('Administrator access required.');
-    p='dashboard';
-  }
-  if(p==='new'&&!canFront()){
-    toast('Your role cannot register vehicles.');
-    p='dashboard';
-  }
-
-  document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));
-  $('page-'+p).classList.remove('hidden');
-  document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===p));
-  if(p==='new')renderServiceChoices();
-  renderAll();
-}
-document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
-
-function ticketStatus(t){return t.status||'waiting'}
-function statusPill(t){let s=ticketStatus(t);return `<span class="pill ${esc(s)}">${esc(s)}</span>`}
-function attendantPill(t){
-  const name=getAttendantName(t.assigned_to);
-  return name
-    ? `<span class="pill assigned-pill">👤 ${esc(name)}</span>`
-    : `<span class="pill unassigned-pill">Unassigned</span>`;
-}
-function serviceNames(t){return (t.ticket_services||[]).map(x=>x.service_name_snapshot).join(', ')}
-function totalPaid(t){return payments.filter(p=>p.ticket_id===t.id&&p.status==='recorded').reduce((a,p)=>a+p.amount_kes,0)}
-
-function ticketTable(list,actions=true){
-  return list.length?`<table><thead><tr><th>Ticket</th><th>Plate</th><th>Attendant</th><th>Services</th><th>Entry</th><th>Status</th><th>Total</th>${actions?'<th></th>':''}</tr></thead><tbody>${
-    list.map(t=>`<tr>
-      <td><b>${esc(t.ticket_number)}</b></td>
-      <td><b>${esc(t.vehicles?.plate_number||'')}</b></td>
-      <td>${attendantPill(t)}</td>
-      <td>${esc(serviceNames(t))}</td>
-      <td>${fmt(t.entry_at)}</td>
-      <td>${statusPill(t)}</td>
-      <td>${money(t.total_kes)}</td>
-      ${actions?`<td><button class="light" onclick="openTicket('${t.id}')">Open</button></td>`:''}
-    </tr>`).join('')
-  }</tbody></table>`:'<div class="empty">No records found.</div>';
-}
-
-// DASHBOARD + RECENT ACTIVITIES
-function renderDashboard(){
-  let day=tickets.filter(t=>t.entry_at.slice(0,10)===today()),
-      rev=payments.filter(p=>p.paid_at.slice(0,10)===today()&&p.status==='recorded').reduce((a,p)=>a+p.amount_kes,0),
-      activeTickets=tickets.filter(t=>!t.exit_at);
-  $('todayLabel').textContent=new Date().toLocaleDateString('en-KE',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
-  $('carsToday').textContent=day.length;
-  $('salesToday').textContent=canPay()?money(rev):'—';
-  $('onsite').textContent=activeTickets.length;
-  $('unassignedOnSite').textContent=activeTickets.filter(t=>!t.assigned_to).length;
-  $('dashVehicles').innerHTML=ticketTable(activeTickets.slice(0,10));
-  renderRecentActivities();
-}
-
-function renderRecentActivities(){
-  const events=[];
-
-  tickets.slice(0,40).forEach(t=>{
-    const plate=t.vehicles?.plate_number||'Vehicle';
-    const att=getAttendantName(t.assigned_to);
-    const creator=getAttendantName(t.created_by)||'Staff';
-
-    if(t.entry_at){
-      events.push({
-        ts:t.entry_at,
-        ticketId:t.id,
-        cls:'act-new',
-        icon:'＋',
-        title:`${plate} arrived (${t.ticket_number})`,
-        sub:`Registered by ${creator}${att?` · Assigned to ${att}`:' · Unassigned'}`
-      });
-    }
-    if(t.service_started_at){
-      events.push({
-        ts:t.service_started_at,
-        ticketId:t.id,
-        cls:'act-wash',
-        icon:'💧',
-        title:`Wash started — ${plate}`,
-        sub:`${serviceNames(t)}${att?` · Attendant: ${att}`:''}`
-      });
-    }
-    if(t.service_finished_at){
-      events.push({
-        ts:t.service_finished_at,
-        ticketId:t.id,
-        cls:'act-done',
-        icon:'✓',
-        title:`Wash completed — ${plate}`,
-        sub:`Total ${money(t.total_kes)}${att?` · By ${att}`:''}`
-      });
-    }
-    if(t.exit_at){
-      events.push({
-        ts:t.exit_at,
-        ticketId:t.id,
-        cls:'act-done',
-        icon:'🏁',
-        title:`Vehicle checked out — ${plate}`,
-        sub:`Ticket ${t.ticket_number} closed`
-      });
-    }
-  });
-
-  payments.slice(0,25).forEach(p=>{
-    if(p.status!=='recorded')return;
-    const t=tickets.find(x=>x.id===p.ticket_id);
-    const plate=t?.vehicles?.plate_number||'Vehicle';
-    const receiver=getAttendantName(p.received_by)||'Cashier';
-    events.push({
-      ts:p.paid_at,
-      ticketId:p.ticket_id,
-      cls:'act-pay',
-      icon:'₵',
-      title:`Payment ${money(p.amount_kes)} (${p.method.toUpperCase()})`,
-      sub:`${plate}${t?` · ${t.ticket_number}`:''} · Received by ${receiver}`
-    });
-  });
-
-  events.sort((a,b)=>new Date(b.ts)-new Date(a.ts));
-  const topEvents=events.slice(0,12);
-
-  $('dashActivities').innerHTML=topEvents.length
-    ? topEvents.map(ev=>`
-        <div class="activity-item" onclick="${ev.ticketId?`openTicket('${ev.ticketId}')`:''}">
-          <div class="act-icon ${ev.cls}">${ev.icon}</div>
-          <div class="act-main">
-            <div class="act-title">${esc(ev.title)}</div>
-            <div class="act-sub">${esc(ev.sub)}</div>
-            <div class="act-time">${fmt(ev.ts)}</div>
+          <div class="card">
+            <div class="field"><label for="customerSearch">Search by plate, customer name, or phone</label><input
+                id="customerSearch" placeholder="Search..."></div>
+            <div id="customerList" class="tablewrap"></div>
           </div>
-        </div>
-      `).join('')
-    : '<div class="empty">No recent activities yet.</div>';
-}
+        </section>
 
-function filterTicketList(list,{assignFilter,attendantFilter,statusFilter,search}){
-  const q=(search||'').trim().toLowerCase();
-  return list.filter(t=>{
-    if(assignFilter==='assigned'&&!t.assigned_to)return false;
-    if(assignFilter==='unassigned'&&t.assigned_to)return false;
-    if(attendantFilter&&attendantFilter!=='all'&&t.assigned_to!==attendantFilter)return false;
-    if(statusFilter&&statusFilter!=='all'&&ticketStatus(t)!==statusFilter)return false;
-    if(q){
-      const hay=[
-        t.ticket_number,
-        t.vehicles?.plate_number,
-        t.customers?.full_name,
-        t.customers?.phone,
-        getAttendantName(t.assigned_to),
-        t.entry_at?.slice(0,10)
-      ].filter(Boolean).join(' ').toLowerCase();
-      if(!hay.includes(q))return false;
-    }
-    return true;
-  });
-}
-
-function renderVehicles(){
-  const filtered=filterTicketList(tickets,{
-    assignFilter:$('boardAssignFilter')?.value||'all',
-    attendantFilter:$('boardAttendantFilter')?.value||'all',
-    statusFilter:$('boardStatusFilter')?.value||'all',
-    search:$('boardSearch')?.value||''
-  });
-  $('allVehicles').innerHTML=ticketTable(filtered,true);
-}
-
-function renderServiceChoices(){
-  $('serviceChoices').innerHTML=services.map(s=>`<label class="service"><input type="checkbox" class="svc" value="${s.id}"><span>${esc(s.name)}</span><span>${money(s.price_kes)}</span></label>`).join('');
-}
-
-$('ticketForm').addEventListener('submit',async e=>{
-  e.preventDefault();
-  if(!canFront())return toast('Your role cannot register vehicles.');
-  try{
-    let chosen=[...document.querySelectorAll('.svc:checked')].map(x=>services.find(s=>s.id===x.value)).filter(Boolean);
-    if(!chosen.length)throw new Error('Select at least one service.');
-    let subtotal=chosen.reduce((a,s)=>a+s.price_kes,0),
-        discount=Math.max(0,Number($('discount').value)||0);
-    if(discount>subtotal)throw new Error('Discount cannot exceed subtotal.');
-    let plate=$('plate').value.trim().toUpperCase().replace(/\s+/g,' ');
-    if(!plate)throw new Error('Enter a number plate.');
-
-    let customerId=null,customerName=$('customer').value.trim(),phone=$('phone').value.trim();
-    if(customerName||phone){
-      let q=await sb.from('customers').insert({full_name:customerName||null,phone:phone||null}).select().single();
-      if(q.error)throw q.error;
-      customerId=q.data.id;
-    }
-
-    let v=await sb.from('vehicles').select('*').eq('plate_number',plate).maybeSingle();
-    if(v.error)throw v.error;
-    let vehicleId;
-    if(v.data){
-      vehicleId=v.data.id;
-      let up=await sb.from('vehicles').update({make_model:$('vehicle').value.trim()||v.data.make_model,customer_id:customerId||v.data.customer_id}).eq('id',vehicleId);
-      if(up.error)throw up.error;
-    }else{
-      let ins=await sb.from('vehicles').insert({plate_number:plate,make_model:$('vehicle').value.trim()||null,customer_id:customerId}).select().single();
-      if(ins.error)throw ins.error;
-      vehicleId=ins.data.id;
-    }
-
-    let assignedTo=$('assignAttendant').value||null;
-    let num='SD-'+new Date().toISOString().replace(/\D/g,'').slice(2,14)+'-'+Math.floor(Math.random()*90+10);
-    let t=await sb.from('tickets').insert({
-      ticket_number:num,
-      vehicle_id:vehicleId,
-      customer_id:customerId,
-      assigned_to:assignedTo,
-      status:'waiting',
-      created_by:user.id,
-      subtotal_kes:subtotal,
-      discount_kes:discount,
-      total_kes:subtotal-discount,
-      notes:$('notes').value.trim()||null
-    }).select().single();
-    if(t.error)throw t.error;
-
-    let lines=chosen.map(s=>({ticket_id:t.data.id,service_id:s.id,service_name_snapshot:s.name,unit_price_kes:s.price_kes,quantity:1}));
-    let li=await sb.from('ticket_services').insert(lines);
-    if(li.error)throw li.error;
-
-    const svcNames=chosen.map(s=>s.name).join(', ');
-    const attName=getAttendantName(assignedTo);
-    const recipients=getRelevantStaffIds(['administrator'],assignedTo?[assignedTo]:[]);
-    await dispatchTicketNotification({
-      recipientIds:recipients,
-      title:`New Ticket Created (${plate})`,
-      body:`${profile.full_name} created ticket ${num} (${plate}) for ${svcNames}${attName?` — assigned to ${attName}`:' (Unassigned)'}.`,
-      subject:`New Wash Ticket: ${plate} (${num})`,
-      ticketNumber:num,
-      plateNumber:plate
-    });
-
-    $('ticketForm').reset();
-    $('discount').value=0;
-    toast('Ticket created: '+num);
-    await loadAll();
-    showPage('vehicles');
-    openTicket(t.data.id);
-  }catch(err){fail(err)}
-});
-
-function openTicket(id){
-  let t=tickets.find(x=>x.id===id);
-  if(!t)return;
-  let paid=totalPaid(t),bal=t.total_kes-paid;
-  let acts='';
-  if(t.status==='waiting')acts+=`<button class="btn" onclick="changeStatus('${id}','washing')">Start service</button>`;
-  if(t.status==='washing')acts+=`<button class="btn" onclick="changeStatus('${id}','completed')">Finish service</button>`;
-  if(canPay()&&bal>0)acts+=`<button class="green" onclick="addPayment('${id}')">Record payment</button>`;
-  acts+=`<button class="light" onclick="printReceipt('${id}')">Print receipt</button>`;
-  if(!t.exit_at&&t.status==='completed'&&bal===0)acts+=`<button class="gold" onclick="changeStatus('${id}','closed')">Check out</button>`;
-
-  const activeStaff=profiles.filter(p=>p.active||p.id===t.assigned_to);
-  const assignOptions=`<option value="">-- Unassigned --</option>`+
-    activeStaff.map(p=>`<option value="${p.id}" ${t.assigned_to===p.id?'selected':''}>${esc(p.full_name)} (${esc(p.role)})</option>`).join('');
-
-  $('modal').className='modal';
-  $('modal').innerHTML=`<div class="modalbox">
-    <div class="pagehead">
-      <div><h2>${esc(t.ticket_number)}</h2><div class="sub">${esc(t.vehicles?.plate_number||'')} · ${fmt(t.entry_at)}</div></div>
-      <button class="light" onclick="closeModal()">✕</button>
-    </div>
-    <div class="two">
-      <div>Customer: <b>${esc(t.customers?.full_name||'Walk-in')}</b></div>
-      <div>Phone: ${esc(t.customers?.phone||'—')}</div>
-    </div>
-    <div class="field" style="margin-top:14px">
-      <label>Assigned Attendant</label>
-      <div style="display:flex;gap:8px">
-        <select id="modalAttendantSelect">${assignOptions}</select>
-        <button class="btn" type="button" onclick="assignTicketAttendant('${id}')">Save</button>
-      </div>
-    </div>
-    <hr>
-    <h3>Services</h3>
-    ${(t.ticket_services||[]).map(x=>`<p>${esc(x.service_name_snapshot)} <b style="float:right">${money(x.line_total_kes)}</b></p>`).join('')}
-    <p>Subtotal <b style="float:right">${money(t.subtotal_kes)}</b></p>
-    <p>Discount <b style="float:right">-${money(t.discount_kes)}</b></p>
-    <h3>Total <b style="float:right">${money(t.total_kes)}</b></h3>
-    <p>Paid <b>${money(paid)}</b> · Balance <b>${money(bal)}</b></p>
-    <p>Status: ${statusPill(t)} &nbsp; ${attendantPill(t)}</p>
-    <p class="muted">Entry ${fmt(t.entry_at)} · Start ${fmt(t.service_started_at)} · Finish ${fmt(t.service_finished_at)} · Exit ${fmt(t.exit_at)}</p>
-    <div class="actions">${acts}</div>
-    <div class="actions"><button class="light" onclick="closeModal()">Close</button></div>
-  </div>`;
-}
-
-function closeModal(){$('modal').className='hidden';$('modal').innerHTML=''}
-
-async function assignTicketAttendant(id){
-  try{
-    const ticket=tickets.find(x=>x.id===id);
-    const attendantId=$('modalAttendantSelect').value||null;
-    const {error}=await sb.from('tickets').update({assigned_to:attendantId}).eq('id',id);
-    if(error)throw error;
-
-    if(ticket&&attendantId!==ticket.assigned_to){
-      const plate=ticket.vehicles?.plate_number||'Vehicle';
-      const newName=getAttendantName(attendantId);
-      const recipients=getRelevantStaffIds(['administrator'],[attendantId,ticket.assigned_to]);
-      await dispatchTicketNotification({
-        recipientIds:recipients,
-        title:`Ticket Assignment Updated (${plate})`,
-        body:`${profile.full_name} ${newName?`assigned ${newName}`:'unassigned attendant'} on ticket ${ticket.ticket_number} (${plate}).`,
-        subject:`Ticket Assignment Updated: ${plate} (${ticket.ticket_number})`,
-        ticketNumber:ticket.ticket_number,
-        plateNumber:plate
-      });
-    }
-
-    await loadAll();
-    openTicket(id);
-    toast(attendantId?'Attendant assigned & relevant staff notified.':'Ticket marked unassigned.');
-  }catch(e){fail(e)}
-}
-
-async function changeStatus(id,status){
-  try{
-    const ticket=tickets.find(x=>x.id===id);
-    let patch={status};
-    if(status==='washing')patch.service_started_at=now();
-    if(status==='completed')patch.service_finished_at=now();
-    if(status==='closed')patch.exit_at=now();
-    let {error}=await sb.from('tickets').update(patch).eq('id',id);
-    if(error)throw error;
-
-    if(ticket){
-      const plate=ticket.vehicles?.plate_number||'Vehicle';
-      const targetRoles=status==='completed'
-        ? ['administrator','receptionist','cashier']
-        : ['administrator','receptionist'];
-      const recipients=getRelevantStaffIds(targetRoles,[ticket.assigned_to]);
-
-      await dispatchTicketNotification({
-        recipientIds:recipients,
-        title:`Ticket ${status.toUpperCase()} (${plate})`,
-        body:`${profile.full_name} updated ticket ${ticket.ticket_number} (${plate}) status to "${status}".`,
-        subject:`Ticket ${status.toUpperCase()}: ${plate} (${ticket.ticket_number})`,
-        ticketNumber:ticket.ticket_number,
-        plateNumber:plate
-      });
-    }
-
-    await loadAll();
-    openTicket(id);
-    toast('Ticket updated & relevant staff notified.');
-  }catch(e){fail(e)}
-}
-
-async function addPayment(id){
-  let t=tickets.find(x=>x.id===id),bal=t.total_kes-totalPaid(t);
-  let amount=Number(prompt('Amount received. Balance: '+money(bal),String(bal)));
-  if(!Number.isFinite(amount)||amount<=0||amount>bal)return toast('Enter a valid amount.');
-  let method=prompt('Payment method: Cash, M-Pesa or Card','M-Pesa');
-  let map={'Cash':'cash','M-Pesa':'mpesa','Card':'card'};
-  if(!map[method])return toast('Use Cash, M-Pesa or Card.');
-  try{
-    const rounded=Math.round(amount);
-    let {error}=await sb.from('payments').insert({ticket_id:id,amount_kes:rounded,method:map[method],received_by:user.id,status:'recorded'});
-    if(error)throw error;
-
-    const plate=t.vehicles?.plate_number||'Vehicle';
-    const recipients=getRelevantStaffIds(['administrator','receptionist'],[t.assigned_to]);
-    await dispatchTicketNotification({
-      recipientIds:recipients,
-      title:`Payment Recorded (${plate})`,
-      body:`${profile.full_name} recorded ${money(rounded)} (${method}) for ticket ${t.ticket_number} (${plate}).`,
-      subject:`Payment Recorded: ${plate} (${t.ticket_number})`,
-      ticketNumber:t.ticket_number,
-      plateNumber:plate
-    });
-
-    await loadAll();
-    openTicket(id);
-    toast('Payment recorded & staff notified.');
-  }catch(e){fail(e)}
-}
-
-function printReceipt(id){
-  let t=tickets.find(x=>x.id===id);
-  let paid=totalPaid(t);
-  let att=getAttendantName(t.assigned_to)||'Unassigned';
-  $('printArea').className='';
-  $('printArea').innerHTML=`<div class="receipt">
-    <div class="receipt-head">
-      <img src="logo.png" alt="" onerror="this.style.display='none'">
-      <h2>SHINE DISTRICT<br>AUTO CENTRE</h2>
-      <div>CAR WASH RECEIPT</div>
-    </div>
-    <hr>
-    Ticket: ${esc(t.ticket_number)}<br>
-    Plate: ${esc(t.vehicles?.plate_number)}<br>
-    Date: ${fmt(t.entry_at)}<br>
-    Customer: ${esc(t.customers?.full_name||'Walk-in')}<br>
-    Attendant: ${esc(att)}
-    <hr>
-    ${(t.ticket_services||[]).map(x=>`<div>${esc(x.service_name_snapshot)} <span class="r" style="float:right">${money(x.line_total_kes)}</span></div>`).join('')}
-    <hr>
-    Subtotal <span style="float:right">${money(t.subtotal_kes)}</span><br>
-    Discount <span style="float:right">-${money(t.discount_kes)}</span>
-    <h3>Total <span style="float:right">${money(t.total_kes)}</span></h3>
-    Paid <span style="float:right">${money(paid)}</span><br>
-    Balance <span style="float:right">${money(t.total_kes-paid)}</span>
-    <hr>
-    <div style="text-align:center">Thank you for choosing us!</div>
-  </div>`;
-  window.print();
-  setTimeout(()=>$('printArea').className='hidden',600);
-}
-
-// SERVICES (VIEW, ADD, EDIT & DEACTIVATE)
-function renderServices(){
-  $('serviceList').innerHTML=services.length
-    ? services.map(s=>`
-        <div class="svc-row">
-          <div>
-            <b>${esc(s.name)}</b>
+        <!-- SHIFTS & COMMISSIONS -->
+        <section id="page-shifts" class="page hidden">
+          <div class="pagehead">
+            <div>
+              <h1>Shifts &amp; commissions</h1>
+              <div class="sub">Track active staff shifts, handover summaries, and attendant commission payouts.</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap" id="shiftAdminActions">
+              <button class="light" type="button" id="exportCommissionCsvBtn">&#8681; Export Commissions CSV</button>
+            </div>
           </div>
-          <div class="svc-actions">
-            <b>${money(s.price_kes)}</b>
-            ${canAdmin()?`
-              <button class="light" style="padding:6px 10px;font-size:12px" onclick="openEditService('${s.id}')">Edit</button>
-            `:''}
+
+          <!-- Active Shift Card (non-admin staff only) -->
+          <div class="card" id="myShiftCard">
+            <div class="pagehead" style="margin-bottom:8px">
+              <div>
+                <h3 style="margin:0">My Shift Status</h3>
+                <div class="sub" id="myShiftSub">You are currently off shift.</div>
+              </div>
+              <div id="myShiftActions"></div>
+            </div>
+            <div id="myShiftLiveMetrics"></div>
           </div>
-        </div>
-      `).join('')
-    : '<div class="empty">No active services configured.</div>';
-  $('addServiceCard').classList.toggle('hidden',!canAdmin());
-}
 
-function openEditService(id){
-  if(!canAdmin())return toast('Administrator access required.');
-  const s=services.find(x=>x.id===id);
-  if(!s)return;
+          <!-- Commission Breakdown -->
+          <div class="section card">
+            <div class="pagehead" style="margin-bottom:10px">
+              <div>
+                <h3 style="margin:0">Attendant Commission &amp; Performance</h3>
+                <div class="sub">Calculated from assigned tickets and recorded payments in the selected date range.
+                </div>
+              </div>
+              <button class="light btn-sm hidden" type="button" id="commissionSettingsBtn">&#9881; Commission
+                Rules</button>
+            </div>
 
-  $('modal').className='modal';
-  $('modal').innerHTML=`<div class="modalbox" style="max-width:460px">
-    <div class="pagehead">
-      <div><h2>Edit service</h2><div class="sub">Update service name, pricing, or availability.</div></div>
-      <button class="light" onclick="closeModal()">✕</button>
-    </div>
-    <form id="editServiceForm">
-      <div class="field">
-        <label>Service name *</label>
-        <input id="editSvcName" value="${esc(s.name)}" required>
+            <div class="preset-bar" id="shiftPresets">
+              <span class="muted" style="font-size:12px;font-weight:650">Period:</span>
+              <button type="button" class="preset-btn" data-preset-group="shift" data-preset="today">Today</button>
+              <button type="button" class="preset-btn" data-preset-group="shift"
+                data-preset="yesterday">Yesterday</button>
+              <button type="button" class="preset-btn" data-preset-group="shift" data-preset="week">This Week</button>
+              <button type="button" class="preset-btn active" data-preset-group="shift" data-preset="month">This
+                Month</button>
+              <button type="button" class="preset-btn" data-preset-group="shift" data-preset="all">All Loaded</button>
+            </div>
+
+            <div class="filters">
+              <div class="field">
+                <label for="shiftFromDate">From Date</label>
+                <input id="shiftFromDate" type="date">
+              </div>
+              <div class="field">
+                <label for="shiftToDate">To Date</label>
+                <input id="shiftToDate" type="date">
+              </div>
+              <div class="field" id="shiftAttendantWrap">
+                <label for="shiftAttendantFilter">Staff Member</label>
+                <select id="shiftAttendantFilter">
+                  <option value="all">All Staff</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Current Rule</label>
+                <div class="notice info" style="margin:0;padding:9px 11px" id="commissionRuleBadge">10% of Collected
+                </div>
+              </div>
+            </div>
+
+            <div class="grid" style="margin-bottom:14px">
+              <div class="card">
+                <div class="statlabel">Tickets Completed</div>
+                <div class="stat" id="commTicketsCount">0</div>
+              </div>
+              <div class="card">
+                <div class="statlabel">Billed Value</div>
+                <div class="stat" id="commBilledTotal">KSh 0</div>
+              </div>
+              <div class="card">
+                <div class="statlabel">Collected Value</div>
+                <div class="stat" id="commPaidTotal">KSh 0</div>
+              </div>
+              <div class="card">
+                <div class="statlabel">Total Commission</div>
+                <div class="stat" id="commEarnedTotal">KSh 0</div>
+              </div>
+            </div>
+
+            <div class="tablewrap" id="commissionTable"></div>
+          </div>
+
+          <!-- Shift Log -->
+          <div class="section card">
+            <div class="pagehead" style="margin-bottom:8px">
+              <div>
+                <h3 style="margin:0">Shift Log</h3>
+                <div class="sub">Local device shift clock-in / clock-out history (syncs to Postgres if
+                  <code>staff_shifts</code> is enabled).</div>
+              </div>
+            </div>
+            <div class="tablewrap" id="shiftHistoryTable"></div>
+          </div>
+        </section>
+
+        <!-- SERVICES (ADMIN ONLY) -->
+        <section id="page-services" class="page hidden">
+          <div class="pagehead">
+            <div>
+              <h1>Services &amp; pricing</h1>
+              <div class="sub">Edit prices, rename services, or add new packages.</div>
+            </div>
+          </div>
+          <div class="two">
+            <div class="card">
+              <h3>Current services</h3>
+              <div id="serviceList"></div>
+            </div>
+            <div class="card" id="addServiceCard">
+              <h3>Add a service</h3>
+              <form id="serviceForm">
+                <div class="field"><label for="serviceName">Service name</label><input id="serviceName" required
+                    maxlength="100" placeholder="e.g. Full Body Wash + Vacuum"></div>
+                <div class="field"><label for="servicePrice">Price (KSh)</label><input id="servicePrice" type="number"
+                    min="0" step="1" required placeholder="500"></div>
+                <button class="btn" id="addServiceBtn" type="submit">Add service</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- REPORTS (ADMIN ONLY) -->
+        <section id="page-reports" class="page hidden">
+          <div class="pagehead">
+            <div>
+              <h1>Ticket &amp; sales reports</h1>
+              <div class="sub">Filter tickets by date range, assignment, attendant, status, and payment method.</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="light" type="button" id="exportCsvBtn">&#8681; Export CSV</button>
+              <button class="btn" type="button" id="exportPdfBtn">&#128196; Export PDF</button>
+            </div>
+          </div>
+
+          <div class="grid">
+            <div class="card">
+              <div class="statlabel">Collected revenue</div>
+              <div class="stat" id="allRevenue">KSh 0</div>
+            </div>
+            <div class="card">
+              <div class="statlabel">Filtered tickets</div>
+              <div class="stat" id="allTickets">0</div>
+            </div>
+            <div class="card">
+              <div class="statlabel">Assigned tickets</div>
+              <div class="stat" id="assignedCount">0</div>
+            </div>
+            <div class="card">
+              <div class="statlabel">Unassigned tickets</div>
+              <div class="stat" id="unassignedCount">0</div>
+            </div>
+          </div>
+
+          <!-- Payment Method Breakdown -->
+          <div class="section">
+            <div class="grid-5">
+              <div class="card">
+                <div class="statlabel">M-Pesa Collected</div>
+                <div class="stat" id="repMpesaTotal">KSh 0</div>
+                <div class="stat-sub" id="repMpesaCount">0 payments</div>
+              </div>
+              <div class="card">
+                <div class="statlabel">Cash Collected</div>
+                <div class="stat" id="repCashTotal">KSh 0</div>
+                <div class="stat-sub" id="repCashCount">0 payments</div>
+              </div>
+              <div class="card">
+                <div class="statlabel">Card Collected</div>
+                <div class="stat" id="repCardTotal">KSh 0</div>
+                <div class="stat-sub" id="repCardCount">0 payments</div>
+              </div>
+              <div class="card">
+                <div class="statlabel">Outstanding Balance</div>
+                <div class="stat" id="repBalanceTotal">KSh 0</div>
+                <div class="stat-sub" id="repUnpaidCount">0 unpaid tickets</div>
+              </div>
+              <div class="card">
+                <div class="statlabel">Cancelled Tickets</div>
+                <div class="stat" id="repCancelledCount">0</div>
+                <div class="stat-sub">Excluded from revenue</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section card">
+            <div class="preset-bar" id="repPresets">
+              <span class="muted" style="font-size:12px;font-weight:650">Date Range:</span>
+              <button type="button" class="preset-btn" data-preset-group="report" data-preset="today">Today</button>
+              <button type="button" class="preset-btn" data-preset-group="report"
+                data-preset="yesterday">Yesterday</button>
+              <button type="button" class="preset-btn" data-preset-group="report" data-preset="week">This Week</button>
+              <button type="button" class="preset-btn" data-preset-group="report" data-preset="month">This
+                Month</button>
+              <button type="button" class="preset-btn active" data-preset-group="report" data-preset="all">All
+                Loaded</button>
+            </div>
+
+            <div class="filters-6">
+              <div class="field">
+                <label for="repFromDate">From Date</label>
+                <input id="repFromDate" type="date">
+              </div>
+              <div class="field">
+                <label for="repToDate">To Date</label>
+                <input id="repToDate" type="date">
+              </div>
+              <div class="field">
+                <label for="repAssignFilter">Assignment</label>
+                <select id="repAssignFilter">
+                  <option value="all">All</option>
+                  <option value="assigned">Assigned</option>
+                  <option value="unassigned">Unassigned</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="repAttendantFilter">Attendant</label>
+                <select id="repAttendantFilter">
+                  <option value="all">All Attendants</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="repStatusFilter">Status</label>
+                <select id="repStatusFilter">
+                  <option value="all">All Statuses</option>
+                  <option value="waiting">Waiting</option>
+                  <option value="washing">Washing</option>
+                  <option value="completed">Completed</option>
+                  <option value="closed">Closed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="repSearch">Search</label>
+                <input id="repSearch" placeholder="Plate, ticket #, name">
+              </div>
+            </div>
+            <div id="reportTruncationNotice" class="notice hidden"></div>
+            <div class="tablewrap" id="reportTable"></div>
+          </div>
+        </section>
+
+        <!-- STAFF MANAGEMENT (ADMIN ONLY) -->
+        <section id="page-staff" class="page hidden">
+          <div class="pagehead">
+            <div>
+              <h1>Staff management</h1>
+              <div class="sub">Create new staff accounts and assign roles directly.</div>
+            </div>
+          </div>
+          <div class="two">
+            <div class="card">
+              <h3>Add new staff user</h3>
+              <form id="addStaffForm">
+                <div class="field"><label for="staffName">Full name *</label><input id="staffName" required
+                    maxlength="100" placeholder="e.g. John Kamau"></div>
+                <div class="field"><label for="staffEmail">Email address *</label><input id="staffEmail" type="email"
+                    required placeholder="john@shinedistrict.co.ke"></div>
+                <div class="field"><label for="staffPassword">Temporary password *</label><input id="staffPassword"
+                    type="password" minlength="6" required placeholder="Min. 6 characters"></div>
+                <div class="field">
+                  <label for="staffRole">Assign role *</label>
+                  <select id="staffRole" required>
+                    <option value="attendant">Attendant (Car Wash Staff)</option>
+                    <option value="receptionist">Receptionist (Front Desk)</option>
+                    <option value="cashier">Cashier (Payments)</option>
+                    <option value="administrator">Administrator (Full Access)</option>
+                  </select>
+                </div>
+                <button class="btn" id="createStaffBtn" type="submit">Create &amp; assign user</button>
+              </form>
+            </div>
+            <div class="card">
+              <h3>Active &amp; inactive staff directory</h3>
+              <div id="staffList"></div>
+            </div>
+          </div>
+        </section>
       </div>
-      <div class="field">
-        <label>Price (KSh) *</label>
-        <input id="editSvcPrice" type="number" min="0" value="${Number(s.price_kes)}" required>
-      </div>
-      <div class="actions" style="justify-content:space-between">
-        <div>
-          <button class="btn" type="submit">Save changes</button>
-          <button class="light" type="button" onclick="closeModal()">Cancel</button>
-        </div>
-        <button class="red" type="button" onclick="deactivateService('${s.id}')">Remove service</button>
-      </div>
-    </form>
-  </div>`;
+    </main>
+  </div>
 
-  $('editServiceForm').addEventListener('submit',async e=>{
-    e.preventDefault();
-    try{
-      const newName=$('editSvcName').value.trim();
-      const newPrice=Number($('editSvcPrice').value);
-      if(!newName)throw new Error('Service name cannot be empty.');
-      if(!Number.isFinite(newPrice)||newPrice<0)throw new Error('Enter a valid price.');
+  <nav class="mobilebar" id="mobileNav">
+    <button class="active" data-page="dashboard" data-perm="page_dashboard">&#9638; Home</button>
+    <button data-page="new" data-perm="page_new">&#65291; New</button>
+    <button data-page="vehicles" data-perm="page_vehicles">&#9635; Vehicles</button>
+    <button data-page="customers" data-perm="page_customers">&#9817; Clients</button>
+    <button data-page="shifts" data-perm="page_shifts">&#9201; Shifts</button>
+    <button data-page="reports" data-perm="page_reports">&#9636; Reports</button>
+    <button data-page="staff" data-perm="page_staff">&#9831; Staff</button>
+  </nav>
 
-      const {error}=await sb
-        .from('services')
-        .update({name:newName,price_kes:newPrice})
-        .eq('id',id);
-      if(error)throw error;
+  <div id="modal" class="hidden" role="dialog" aria-modal="true"></div>
+  <div id="printArea" class="hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-      closeModal();
-      await loadAll();
-      toast('Service updated.');
-    }catch(err){fail(err)}
-  });
-}
-
-async function deactivateService(id){
-  if(!canAdmin())return toast('Administrator access required.');
-  if(!confirm('Remove this service from the active menu? Past tickets will keep their historical record.'))return;
-  try{
-    const {error}=await sb.from('services').update({active:false}).eq('id',id);
-    if(error)throw error;
-    closeModal();
-    await loadAll();
-    toast('Service removed from active list.');
-  }catch(err){fail(err)}
-}
-
-$('serviceForm').addEventListener('submit',async e=>{
-  e.preventDefault();
-  if(!canAdmin())return toast('Administrator access required.');
-  try{
-    let {error}=await sb.from('services').insert({name:$('serviceName').value.trim(),price_kes:Number($('servicePrice').value)});
-    if(error)throw error;
-    $('serviceForm').reset();
-    await loadAll();
-    toast('Service added.');
-  }catch(err){fail(err)}
-});
-
-// CUSTOMERS (GROUPED + CLICK TO SHOW VISIT HISTORY MODAL)
-function buildCustomerDirectory(){
-  const map=new Map();
-
-  tickets.forEach(t=>{
-    const custId=t.customer_id;
-    const plate=t.vehicles?.plate_number||'';
-    const name=t.customers?.full_name||'';
-    const phone=t.customers?.phone||'';
-    const key=custId ? `cust_${custId}` : (phone ? `ph_${phone}` : `plate_${plate||t.id}`);
-
-    if(!map.has(key)){
-      map.set(key,{
-        key,
-        name:name||'Walk-in Customer',
-        phone:phone||'—',
-        plates:new Set(),
-        models:new Set(),
-        tickets:[],
-        totalSpent:0,
-        lastVisit:t.entry_at
-      });
-    }
-
-    const entry=map.get(key);
-    if(name&&entry.name==='Walk-in Customer')entry.name=name;
-    if(phone&&entry.phone==='—')entry.phone=phone;
-    if(plate)entry.plates.add(plate);
-    if(t.vehicles?.make_model)entry.models.add(t.vehicles.make_model);
-    entry.tickets.push(t);
-    entry.totalSpent+=Number(t.total_kes||0);
-    if(new Date(t.entry_at)>new Date(entry.lastVisit))entry.lastVisit=t.entry_at;
-  });
-
-  return [...map.values()].sort((a,b)=>new Date(b.lastVisit)-new Date(a.lastVisit));
-}
-
-function renderCustomers(){
-  const q=($('customerSearch').value||'').trim().toLowerCase();
-  const directory=buildCustomerDirectory().filter(c=>{
-    const hay=[c.name,c.phone,[...c.plates].join(' '),[...c.models].join(' ')].join(' ').toLowerCase();
-    return hay.includes(q);
-  });
-
-  $('customerList').innerHTML=directory.length
-    ? `<table>
-        <thead>
-          <tr>
-            <th>Customer</th>
-            <th>Phone</th>
-            <th>Vehicle(s)</th>
-            <th>Visits</th>
-            <th>Total Billed</th>
-            <th>Last Visit</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          ${directory.map(c=>`
-            <tr class="clickable" onclick="openCustomerHistory('${esc(c.key)}')">
-              <td><b>${esc(c.name)}</b></td>
-              <td>${esc(c.phone)}</td>
-              <td>${[...c.plates].map(p=>`<span class="pill">${esc(p)}</span>`).join(' ')||'—'}</td>
-              <td><b>${c.tickets.length}</b> ${c.tickets.length===1?'visit':'visits'}</td>
-              <td>${money(c.totalSpent)}</td>
-              <td>${fmt(c.lastVisit)}</td>
-              <td><button class="light" type="button" onclick="event.stopPropagation();openCustomerHistory('${esc(c.key)}')">History</button></td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>`
-    : '<div class="empty">No matching customers or vehicles found.</div>';
-}
-
-function openCustomerHistory(key){
-  const c=buildCustomerDirectory().find(x=>x.key===key);
-  if(!c)return;
-
-  const platesStr=[...c.plates].join(', ')||'No plate recorded';
-  const modelsStr=[...c.models].join(', ');
-
-  $('modal').className='modal';
-  $('modal').innerHTML=`<div class="modalbox">
-    <div class="pagehead">
-      <div>
-        <h2>${esc(c.name)}</h2>
-        <div class="sub">Phone: ${esc(c.phone)} · Plates: ${esc(platesStr)}${modelsStr?` (${esc(modelsStr)})`:''}</div>
-      </div>
-      <button class="light" onclick="closeModal()">✕</button>
-    </div>
-    <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px">
-      <div class="card"><div class="statlabel">Total Visits</div><div class="stat" style="font-size:20px">${c.tickets.length}</div></div>
-      <div class="card"><div class="statlabel">Total Billed</div><div class="stat" style="font-size:20px">${money(c.totalSpent)}</div></div>
-      <div class="card"><div class="statlabel">Last Visit</div><div class="stat" style="font-size:15px;margin-top:10px">${fmt(c.lastVisit)}</div></div>
-    </div>
-    <h3>Visit & Service History</h3>
-    <div class="tablewrap">
-      ${ticketTable(c.tickets,true)}
-    </div>
-    <div class="actions"><button class="light" onclick="closeModal()">Close</button></div>
-  </div>`;
-}
-
-// REPORTS
-function renderReports(){
-  if(!canAdmin())return;
-  const filtered=filterTicketList(tickets,{
-    assignFilter:$('repAssignFilter')?.value||'all',
-    attendantFilter:$('repAttendantFilter')?.value||'all',
-    statusFilter:$('repStatusFilter')?.value||'all',
-    search:$('repSearch')?.value||''
-  });
-
-  const filteredIds=new Set(filtered.map(t=>t.id));
-  const rev=payments
-    .filter(p=>p.status==='recorded'&&filteredIds.has(p.ticket_id))
-    .reduce((a,p)=>a+p.amount_kes,0);
-
-  $('allRevenue').textContent=money(rev);
-  $('allTickets').textContent=filtered.length;
-  $('assignedCount').textContent=filtered.filter(t=>!!t.assigned_to).length;
-  $('unassignedCount').textContent=filtered.filter(t=>!t.assigned_to).length;
-  $('reportTable').innerHTML=ticketTable(filtered,true);
-}
-
-// STAFF MANAGEMENT
-$('addStaffForm').addEventListener('submit',async e=>{
-  e.preventDefault();
-  if(!canAdmin())return toast('Administrator access required.');
-  const btn=$('createStaffBtn');
-  btn.disabled=true;
-
-  const staffEmail=$('staffEmail').value.trim();
-  const staffPassword=$('staffPassword').value;
-  const staffName=$('staffName').value.trim();
-  const staffRole=$('staffRole').value;
-
-  try{
-    const {error}=await sb.rpc('admin_create_staff',{
-      p_email:staffEmail,
-      p_password:staffPassword,
-      p_full_name:staffName,
-      p_role:staffRole
-    });
-    if(error)throw error;
-
-    const {data:mailRes,error:mailErr}=await sb.functions.invoke('send-staff-credentials',{
-      body:{
-        email:staffEmail,
-        password:staffPassword,
-        full_name:staffName,
-        role:staffRole,
-        login_url:window.location.origin
-      }
-    });
-
-    $('addStaffForm').reset();
-    await loadAll();
-
-    if(mailErr||mailRes?.error){
-      toast(`User created, but email failed (${mailRes?.error||mailErr.message}). Password: ${staffPassword}`);
-    }else{
-      toast(`Staff user created and credentials emailed to ${staffEmail}.`);
-    }
-  }catch(err){
-    fail(err);
-  }finally{
-    btn.disabled=false;
-  }
-});
-
-async function updateStaffMember(staffId,field,value){
-  if(!canAdmin())return toast('Administrator access required.');
-  try{
-    const {error}=await sb.from('profiles').update({[field]:value}).eq('id',staffId);
-    if(error)throw error;
-    toast('Staff profile updated.');
-    await loadAll();
-  }catch(err){
-    fail(err);
-  }
-}
-
-function renderStaff(){
-  if(!canAdmin()){
-    $('staffList').innerHTML='<div class="empty">Administrator access required.</div>';
-    return;
-  }
-  $('staffList').innerHTML=profiles.map(p=>`
-    <div class="staff-row">
-      <div>
-        <b>${esc(p.full_name)}</b>
-        <div class="muted" style="font-size:12px">${p.active?'Active':'Inactive'} · Joined ${fmt(p.created_at)}</div>
-      </div>
-      <div class="staff-controls">
-        <select onchange="updateStaffMember('${p.id}','role',this.value)" ${p.id===user.id?'disabled':''}>
-          <option value="attendant" ${p.role==='attendant'?'selected':''}>Attendant</option>
-          <option value="receptionist" ${p.role==='receptionist'?'selected':''}>Receptionist</option>
-          <option value="cashier" ${p.role==='cashier'?'selected':''}>Cashier</option>
-          <option value="administrator" ${p.role==='administrator'?'selected':''}>Administrator</option>
-        </select>
-        ${p.id!==user.id?`
-          <button class="${p.active?'red':'green'}" style="padding:6px 10px;font-size:12px"
-            onclick="updateStaffMember('${p.id}','active',${!p.active})">
-            ${p.active?'Deactivate':'Activate'}
-          </button>
-        `:'<span class="pill">You</span>'}
-      </div>
-    </div>
-  `).join('')||'<div class="empty">No staff profiles found.</div>';
-}
-
-function renderAll(){
-  renderDashboard();
-  renderVehicles();
-  renderServiceChoices();
-  renderServices();
-  renderCustomers();
-  renderReports();
-  renderStaff();
-}
-
-(async()=>{
-  try{
-    const {data:{session}}=await sb.auth.getSession();
-    if(session)await boot();
-  }catch(e){
-    console.error(e);
-  }
-})();
-</script>
 </body>
+
 </html>
