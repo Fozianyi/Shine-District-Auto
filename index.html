@@ -9,6 +9,167 @@
   <link rel="stylesheet" href="styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js" defer></script>
+  <style>
+    /* Scoped styles for New Ticket dual-tab switcher, multi-carpet rows & dual-attendant service split */
+    .ticket-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      border-bottom: 2px solid #e5e9f0;
+    }
+
+    .ticket-tab-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #64748b;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .ticket-tab-btn:hover {
+      color: #1e293b;
+    }
+
+    .ticket-tab-btn.active {
+      color: var(--brand-red, #e31e24);
+      border-bottom-color: var(--brand-red, #e31e24);
+    }
+
+    .three {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .dual-split-box {
+      border: 1px solid #bfdbfe;
+      background: #f8fbff;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin: 10px 0 14px;
+    }
+
+    .dual-split-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+      font-size: 12.5px;
+    }
+
+    .dual-split-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 8px;
+    }
+
+    .dual-split-item {
+      border: 1px solid var(--line, #e6e9ef);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: white;
+      cursor: pointer;
+      user-select: none;
+      font-size: 12.5px;
+    }
+
+    .dual-split-item:has(input:checked) {
+      border-color: #175cd3;
+      background: #eff6ff;
+    }
+
+    .dual-split-item input {
+      width: auto;
+      min-height: 0;
+      margin: 0;
+      accent-color: #175cd3;
+    }
+
+    .dual-split-item span:nth-child(2) {
+      flex: 1;
+    }
+
+    .svc-owner-tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 7px;
+      border-radius: 99px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: #eef2ff;
+      color: #3730a3;
+      vertical-align: middle;
+    }
+
+    .svc-owner-tag.secondary {
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .carpet-rows-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin: 14px 0 8px;
+      flex-wrap: wrap;
+    }
+
+    .carpet-rows-head label {
+      font-size: 12px;
+      color: #475467;
+      font-weight: 650;
+      margin: 0;
+    }
+
+    .carpet-item-row {
+      border: 1px solid var(--line, #e6e9ef);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fafbfc;
+    }
+
+    .carpet-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 12px;
+      color: var(--muted, #667085);
+      font-weight: 700;
+    }
+
+    .carpet-item-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 0.7fr 1fr;
+      gap: 12px;
+    }
+
+    .carpet-item-grid .field {
+      margin: 0;
+    }
+
+    @media (max-width: 768px) {
+
+      .three,
+      .carpet-item-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
 
 <body>
@@ -154,11 +315,11 @@
               <h1>Dashboard</h1>
               <div class="sub" id="todayLabel"></div>
             </div>
-            <button class="gold" id="dashNewBtn" type="button">&#65291; Register vehicle</button>
+            <button class="gold" id="dashNewBtn" type="button">&#65291; New ticket</button>
           </div>
           <div class="grid">
             <div class="card">
-              <div class="statlabel">Vehicles today</div>
+              <div class="statlabel">Tickets today</div>
               <div class="stat" id="carsToday">0</div>
             </div>
             <div class="card">
@@ -192,7 +353,7 @@
                 <select id="topServicesMetric"
                   style="border:1px solid #d8dde6;border-radius:8px;padding:5px 9px;font-size:12px;background:white">
                   <option value="revenue">By Revenue (KSh)</option>
-                  <option value="count">By Wash Count</option>
+                  <option value="count">By Wash / Item Count</option>
                 </select>
               </div>
             </div>
@@ -200,7 +361,7 @@
           </div>
 
           <div class="section card">
-            <h3 style="margin-top:0">Vehicles currently on site</h3>
+            <h3 style="margin-top:0">Vehicles &amp; carpets currently on site</h3>
             <div class="tablewrap" id="dashVehicles"></div>
           </div>
           <div class="section card">
@@ -209,79 +370,153 @@
           </div>
         </section>
 
-        <!-- NEW TICKET -->
+        <!-- NEW TICKET (DUAL TABS: REGISTER VEHICLE & REGISTER CARPET) -->
         <section id="page-new" class="page hidden">
           <div class="pagehead">
             <div>
-              <h1>Register vehicle</h1>
-              <div class="sub">Create a cloud ticket for an arriving vehicle.</div>
+              <h1 id="newPageTitle">Register vehicle</h1>
+              <div class="sub" id="newPageSub">Create a cloud ticket for an arriving vehicle or carpet cleaning order.
+              </div>
             </div>
           </div>
 
-          <!-- ANPR GATE & CAMERA INTEGRATION -->
-          <div class="card anpr-card" id="anprPanel">
-            <div class="anpr-head">
-              <div class="anpr-title-wrap">
-                <b>ANPR Gate &amp; Camera</b>
-                <span class="pill anpr-status-pill standby" id="anprStatusPill">Standby (Hardware Pending)</span>
-                <small class="muted" id="anprGateLabel">Entry Gate 1</small>
-              </div>
-              <div class="anpr-actions">
-                <button type="button" class="gold btn-sm" id="anprCaptureBtn">&#128247; Camera / Scan Plate</button>
-                <button type="button" class="light btn-sm" id="anprSimulateBtn">&#9889; Simulate Gate Read</button>
-                <button type="button" class="light btn-sm hidden" id="anprConfigBtn" data-role="admin">&#9881; ANPR
-                  Settings</button>
-              </div>
-            </div>
-            <div class="muted" style="font-size:12px;margin-top:6px" id="anprHelperText">
-              Ready for ANPR hardware or webhook integration. Use device camera capture, simulate a gate read, or enable
-              the Supabase <code>anpr_events</code> live feed in ANPR Settings once hardware is selected.
-            </div>
-            <div id="anprQueue" class="anpr-queue"></div>
+          <!-- TAB SWITCHER -->
+          <div class="ticket-tabs" role="tablist">
+            <button type="button" class="ticket-tab-btn active" id="tabRegisterVehicle" role="tab" aria-selected="true">
+              &#128663; &nbsp;Register vehicle
+            </button>
+            <button type="button" class="ticket-tab-btn" id="tabRegisterCarpet" role="tab" aria-selected="false">
+              &#129532; &nbsp;Register carpet
+            </button>
           </div>
 
-          <div class="card">
-            <form id="ticketForm">
-              <div class="two">
-                <div class="field">
-                  <label for="plate">Vehicle number plate *</label>
-                  <div class="input-group">
-                    <input id="plate" required maxlength="18" placeholder="KDA 123A" style="text-transform:uppercase"
-                      autocomplete="off">
-                    <button type="button" class="light btn-sm" id="plateScanBtn"
-                      title="Capture plate via camera or photo">&#128247; Scan</button>
+          <!-- TAB 1: REGISTER VEHICLE -->
+          <div id="panelRegisterVehicle">
+            <!-- ANPR GATE & CAMERA INTEGRATION -->
+            <div class="card anpr-card" id="anprPanel">
+              <div class="anpr-head">
+                <div class="anpr-title-wrap">
+                  <b>ANPR Gate &amp; Camera</b>
+                  <span class="pill anpr-status-pill standby" id="anprStatusPill">Standby (Hardware Pending)</span>
+                  <small class="muted" id="anprGateLabel">Entry Gate 1</small>
+                </div>
+                <div class="anpr-actions">
+                  <button type="button" class="gold btn-sm" id="anprCaptureBtn">&#128247; Camera / Scan Plate</button>
+                  <button type="button" class="light btn-sm" id="anprSimulateBtn">&#9889; Simulate Gate Read</button>
+                  <button type="button" class="light btn-sm hidden" id="anprConfigBtn" data-role="admin">&#9881; ANPR
+                    Settings</button>
+                </div>
+              </div>
+              <div class="muted" style="font-size:12px;margin-top:6px" id="anprHelperText">
+                Ready for ANPR hardware or webhook integration. Use device camera capture, simulate a gate read, or
+                enable
+                the Supabase <code>anpr_events</code> live feed in ANPR Settings once hardware is selected.
+              </div>
+              <div id="anprQueue" class="anpr-queue"></div>
+            </div>
+
+            <div class="card">
+              <form id="ticketForm">
+                <div class="two">
+                  <div class="field">
+                    <label for="plate">Vehicle number plate *</label>
+                    <div class="input-group">
+                      <input id="plate" required maxlength="18" placeholder="KDA 123A" style="text-transform:uppercase"
+                        autocomplete="off">
+                      <button type="button" class="light btn-sm" id="plateScanBtn"
+                        title="Capture plate via camera or photo">&#128247; Scan</button>
+                    </div>
+                    <small id="plateLookupHint" class="muted"></small>
                   </div>
-                  <small id="plateLookupHint" class="muted"></small>
+                  <div class="field"><label for="customer">Customer name</label><input id="customer" maxlength="100"
+                      placeholder="Customer name"></div>
+                  <div class="field"><label for="phone">Phone</label><input id="phone" maxlength="25"
+                      placeholder="07xx xxx xxx"></div>
+                  <div class="field"><label for="vehicle">Vehicle make / model and colour</label><input id="vehicle"
+                      maxlength="100" placeholder="Toyota Premio, white"></div>
                 </div>
-                <div class="field"><label for="customer">Customer name</label><input id="customer" maxlength="100"
-                    placeholder="Customer name"></div>
-                <div class="field"><label for="phone">Phone</label><input id="phone" maxlength="25"
-                    placeholder="07xx xxx xxx"></div>
-                <div class="field"><label for="vehicle">Vehicle make / model and colour</label><input id="vehicle"
-                    maxlength="100" placeholder="Toyota Premio, white"></div>
-              </div>
-              <div class="field">
-                <label>Services *</label>
-                <div id="serviceChoices" class="services"></div>
-              </div>
-              <div class="two">
                 <div class="field">
-                  <label for="assignAttendant">Assign Attendant (Optional)</label>
-                  <select id="assignAttendant"></select>
+                  <label>Services *</label>
+                  <div id="serviceChoices" class="services"></div>
                 </div>
-                <div class="field"><label for="discount">Discount (KSh)</label><input id="discount" type="number"
-                    min="0" step="1" value="0"></div>
-              </div>
-              <div class="field"><label for="notes">Notes</label><input id="notes" maxlength="300"
-                  placeholder="Optional notes"></div>
-              <div class="ticket-summary-bar" id="newTicketSummary">
-                <span>Selected: <b id="newSvcCount">0</b> service(s)</span>
-                <span>Subtotal: <b id="newSubtotal">KSh 0</b></span>
-                <span>Discount: <b id="newDiscountPreview">KSh 0</b></span>
-                <span>Total: <b id="newTotalPreview" style="color:var(--brand-red);font-size:16px">KSh 0</b></span>
-              </div>
-              <button class="btn" id="createTicketBtn" type="submit">Create ticket</button>
-            </form>
+                <div class="three">
+                  <div class="field">
+                    <label for="assignAttendant">Primary Attendant (Default)</label>
+                    <select id="assignAttendant"></select>
+                  </div>
+                  <div class="field">
+                    <label for="assignAttendant2">Second Attendant (Optional — Dual)</label>
+                    <select id="assignAttendant2"></select>
+                  </div>
+                  <div class="field"><label for="discount">Discount (KSh)</label><input id="discount" type="number"
+                      min="0" step="1" value="0"></div>
+                </div>
+
+                <!-- SECOND ATTENDANT SERVICE ALLOCATION -->
+                <div id="dualServiceSplitBox" class="dual-split-box hidden">
+                  <div class="dual-split-head">
+                    <b>Allocate Services to <span id="dualSplitAtt2Name">Second Attendant</span></b>
+                    <span class="muted">Unchecked services remain assigned to <b id="dualSplitAtt1Name">Primary
+                        Attendant</b></span>
+                  </div>
+                  <div id="dualServiceSplitChoices" class="dual-split-grid"></div>
+                </div>
+
+                <div class="field"><label for="notes">Notes</label><input id="notes" maxlength="300"
+                    placeholder="Optional notes"></div>
+                <div class="ticket-summary-bar" id="newTicketSummary">
+                  <span>Selected: <b id="newSvcCount">0</b> service(s)</span>
+                  <span>Subtotal: <b id="newSubtotal">KSh 0</b></span>
+                  <span>Discount: <b id="newDiscountPreview">KSh 0</b></span>
+                  <span>Total: <b id="newTotalPreview" style="color:var(--brand-red);font-size:16px">KSh 0</b></span>
+                </div>
+                <button class="btn" id="createTicketBtn" type="submit">Create vehicle ticket</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- TAB 2: REGISTER CARPET -->
+          <div id="panelRegisterCarpet" class="hidden">
+            <div class="card">
+              <form id="carpetForm">
+                <div class="two">
+                  <div class="field">
+                    <label for="carpetCustomer">Customer name *</label>
+                    <input id="carpetCustomer" required maxlength="100" placeholder="e.g. Jane Wanjiku">
+                  </div>
+                  <div class="field">
+                    <label for="carpetPhone">Phone number *</label>
+                    <input id="carpetPhone" type="tel" required maxlength="25" placeholder="07xx xxx xxx">
+                  </div>
+                </div>
+
+                <div class="carpet-rows-head">
+                  <label>Carpets &amp; sizes *</label>
+                  <button type="button" class="gold btn-sm" id="addCarpetRowBtn">&#65291; Add another carpet</button>
+                </div>
+
+                <div id="carpetRowsContainer"></div>
+
+                <div class="two">
+                  <div class="field">
+                    <label for="carpetAssignAttendant">Assign Attendant (Optional)</label>
+                    <select id="carpetAssignAttendant"></select>
+                  </div>
+                  <div class="field">
+                    <label for="carpetNotes">Notes (Optional)</label>
+                    <input id="carpetNotes" maxlength="300" placeholder="e.g. Heavy stain treatment, pickup Friday">
+                  </div>
+                </div>
+
+                <div class="ticket-summary-bar" id="carpetTicketSummary">
+                  <span>Carpet Sizes: <b id="carpetSizePreview">1 type</b></span>
+                  <span>Total Pieces: <b id="carpetQtyPreview">1</b></span>
+                  <span>Total: <b id="carpetTotalPreview" style="color:var(--brand-red);font-size:16px">KSh 0</b></span>
+                </div>
+
+                <button class="btn" id="createCarpetTicketBtn" type="submit">Create carpet ticket</button>
+              </form>
+            </div>
           </div>
         </section>
 
@@ -289,7 +524,7 @@
         <section id="page-vehicles" class="page hidden">
           <div class="pagehead">
             <div>
-              <h1>Vehicle board</h1>
+              <h1>Vehicle &amp; ticket board</h1>
               <div class="sub">Shared tickets from your Supabase database.</div>
             </div>
             <button class="gold" id="boardNewBtn" type="button">&#65291; New ticket</button>
@@ -322,8 +557,8 @@
                 </select>
               </div>
               <div class="field">
-                <label for="boardSearch">Search plate / ticket</label>
-                <input id="boardSearch" placeholder="e.g. KDA 123A">
+                <label for="boardSearch">Search plate / carpet / ticket</label>
+                <input id="boardSearch" placeholder="e.g. KDA 123A or CARPET">
               </div>
             </div>
             <div class="tablewrap" id="allVehicles"></div>
@@ -374,7 +609,7 @@
             <div class="pagehead" style="margin-bottom:10px">
               <div>
                 <h3 style="margin:0">Attendant Commission &amp; Performance</h3>
-                <div class="sub">Calculated from assigned tickets and recorded payments in the selected date range.
+                <div class="sub">Calculated from each attendant's allocated services in the selected date range.
                 </div>
               </div>
               <button class="light btn-sm hidden" type="button" id="commissionSettingsBtn">&#9881; Commission
@@ -442,7 +677,8 @@
               <div>
                 <h3 style="margin:0">Shift Log</h3>
                 <div class="sub">Local device shift clock-in / clock-out history (syncs to Postgres if
-                  <code>staff_shifts</code> is enabled).</div>
+                  <code>staff_shifts</code> is enabled).
+                </div>
               </div>
             </div>
             <div class="tablewrap" id="shiftHistoryTable"></div>
@@ -587,7 +823,7 @@
               </div>
               <div class="field">
                 <label for="repSearch">Search</label>
-                <input id="repSearch" placeholder="Plate, ticket #, name">
+                <input id="repSearch" placeholder="Plate, carpet, ticket #">
               </div>
             </div>
             <div id="reportTruncationNotice" class="notice hidden"></div>
