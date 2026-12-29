@@ -10,17 +10,19 @@ const SHIFT_STORAGE_KEY = 'sd_smartwash_shifts_v1';
 const COMM_CFG_STORAGE_KEY = 'sd_smartwash_commission_cfg_v1';
 const ANPR_CFG_STORAGE_KEY = 'sd_smartwash_anpr_cfg_v1';
 const USER_PERMS_STORAGE_KEY = 'sd_smartwash_user_perms_v1';
+const DUAL_ASSIGN_STORAGE_KEY = 'sd_smartwash_dual_assign_v1';
+const SVC_ASSIGN_STORAGE_KEY = 'sd_smartwash_svc_assign_v1';
 
 const FEATURE_PERMISSIONS = [
   { key: 'page_dashboard', group: 'pages', label: 'Dashboard', desc: 'View daily summary & vehicles currently on site' },
-  { key: 'page_new', group: 'pages', label: 'New Vehicle / Ticket', desc: 'Register arriving vehicles & create wash tickets' },
-  { key: 'page_vehicles', group: 'pages', label: 'Vehicle Board', desc: 'Browse, filter, and open wash tickets' },
+  { key: 'page_new', group: 'pages', label: 'New Vehicle / Ticket', desc: 'Register arriving vehicles & carpets & create tickets' },
+  { key: 'page_vehicles', group: 'pages', label: 'Vehicle Board', desc: 'Browse, filter, and open wash & carpet tickets' },
   { key: 'page_customers', group: 'pages', label: 'Customers', desc: 'View customer directory & visit history' },
   { key: 'page_shifts', group: 'pages', label: 'Shifts & Commissions', desc: 'View shift logs & commission summaries' },
   { key: 'page_services', group: 'pages', label: 'Services & Pricing', desc: 'Add, edit, or remove wash service packages' },
   { key: 'page_reports', group: 'pages', label: 'Ticket & Sales Reports', desc: 'View financial reports & export CSV/PDF' },
   { key: 'page_staff', group: 'pages', label: 'Staff Management', desc: 'Create staff, change roles & configure user access' },
-  { key: 'action_ticket_status', group: 'actions', label: 'Update Wash Status', desc: 'Start wash, finish wash, and check out vehicles' },
+  { key: 'action_ticket_status', group: 'actions', label: 'Update Wash Status', desc: 'Start wash, finish wash, and check out tickets' },
   { key: 'action_ticket_assign', group: 'actions', label: 'Assign Attendants', desc: 'Assign or reassign attendants on tickets' },
   { key: 'action_ticket_edit', group: 'actions', label: 'Edit Tickets', desc: 'Edit vehicle plate, customer, services, discount & notes' },
   { key: 'action_ticket_cancel', group: 'actions', label: 'Cancel Tickets', desc: 'Cancel active tickets (paid tickets require admin)' },
@@ -136,6 +138,9 @@ let shiftTimerInterval = null;
 let currentPage = 'dashboard';
 let topServicesPeriod = 'month';
 let toastTimer = null;
+let coAssignColumnSupported = true;
+let serviceAssignColumnSupported = true;
+let newTicketAtt2ServiceIds = new Set();
 
 const $ = id => document.getElementById(id);
 
@@ -215,6 +220,86 @@ function toast(msg) {
 function fail(err) {
   console.error(err);
   toast(err?.message || 'Something went wrong. Please try again.');
+}
+
+// ---------- DUAL ATTENDANT & SERVICE ALLOCATION HELPERS ----------
+function loadLocalDualAssignStore() {
+  try {
+    const raw = localStorage.getItem(DUAL_ASSIGN_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalDualAssign(ticketId, coAttendantId) {
+  if (!ticketId) return;
+  const store = loadLocalDualAssignStore();
+  if (coAttendantId) store[ticketId] = coAttendantId;
+  else delete store[ticketId];
+  localStorage.setItem(DUAL_ASSIGN_STORAGE_KEY, JSON.stringify(store));
+}
+
+function loadLocalServiceAssignStore() {
+  try {
+    const raw = localStorage.getItem(SVC_ASSIGN_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalServiceAssignMap(ticketId, lineMap) {
+  if (!ticketId) return;
+  const store = loadLocalServiceAssignStore();
+  if (lineMap && Object.keys(lineMap).length) store[ticketId] = lineMap;
+  else delete store[ticketId];
+  localStorage.setItem(SVC_ASSIGN_STORAGE_KEY, JSON.stringify(store));
+}
+
+function getTicketAttendantIds(t) {
+  if (!t) return [];
+  const primary = t.assigned_to || null;
+  const secondaryRaw = t.co_assigned_to !== undefined
+    ? t.co_assigned_to
+    : (loadLocalDualAssignStore()[t.id] || null);
+  const secondary = secondaryRaw && secondaryRaw !== primary ? secondaryRaw : null;
+  const fromLines = (t.ticket_services || [])
+    .map(l => getServiceLineAttendantId(t, l))
+    .filter(Boolean);
+  return [...new Set([primary, secondary, ...fromLines].filter(Boolean))];
+}
+
+function getServiceLineAttendantId(t, line) {
+  if (!t || !line) return t?.assigned_to || null;
+  const localMap = loadLocalServiceAssignStore()[t.id] || {};
+  const explicit = line.assigned_to !== undefined
+    ? line.assigned_to
+    : (localMap[line.id] !== undefined ? localMap[line.id] : (line.service_id ? localMap[line.service_id] : null));
+  return explicit || t.assigned_to || null;
+}
+
+function isTicketAssigned(t) {
+  return getTicketAttendantIds(t).length > 0;
+}
+
+function isTicketAssignedTo(t, staffId) {
+  if (!staffId) return false;
+  return getTicketAttendantIds(t).includes(staffId);
+}
+
+function getTicketAttendantLabel(t) {
+  const ids = getTicketAttendantIds(t);
+  if (!ids.length) return '';
+  return ids.map(id => getAttendantName(id) || 'Assigned Staff').join(' & ');
+}
+
+function resolveAttendantPair(primaryId, secondaryId) {
+  const p1 = primaryId || null;
+  const p2 = secondaryId || null;
+  if (!p1 && p2) return { primary: p2, secondary: null };
+  if (p1 && p2 && p1 === p2) return { primary: p1, secondary: null };
+  return { primary: p1, secondary: p2 };
 }
 
 function loadLocalUserPermsStore() {
@@ -319,6 +404,7 @@ function resetAppState() {
   customerDirectory = [];
   anprEvents = [];
   activeAnprEventId = null;
+  newTicketAtt2ServiceIds = new Set();
   currentPage = 'dashboard';
   topServicesPeriod = 'month';
   closeModal();
@@ -348,7 +434,7 @@ function getPresetRange(preset) {
   if (preset === 'week') {
     const d = new Date(nowDate);
     const day = d.getDay();
-    const diff = day === 0 ? 6 : day - 1; // Monday start
+    const diff = day === 0 ? 6 : day - 1;
     d.setDate(d.getDate() - diff);
     return { from: d.toLocaleDateString('en-CA'), to };
   }
@@ -515,7 +601,6 @@ async function dispatchTicketNotification({
   const uniqueIds = [...new Set((recipientIds || []).filter(uid => uid && uid !== user?.id))];
   if (!uniqueIds.length) return;
 
-  // Fallback direct insert when not already handled by the PostgreSQL tickets trigger
   if (!skipDbInsert) {
     try {
       await sb.from('notifications').insert(
@@ -711,11 +796,14 @@ async function boot() {
   syncTopUserHeader();
   applyRolePermissions();
 
-  // Initialize default date ranges
   if (!$('shiftFromDate').value && !$('shiftToDate').value) {
     applyPreset('shift', 'month');
   }
   applyPreset('report', 'all');
+
+  if ($('carpetRowsContainer') && !$('carpetRowsContainer').children.length) {
+    addCarpetRow();
+  }
 
   $('loginView').classList.add('hidden');
   $('appView').classList.remove('hidden');
@@ -743,8 +831,23 @@ async function loadAll() {
       if (x.error) throw x.error;
     }
 
+    const localDual = loadLocalDualAssignStore();
+    const localSvcAssign = loadLocalServiceAssignStore();
     services = s.data || [];
-    tickets = t.data || [];
+    tickets = (t.data || []).map(tk => {
+      const merged = tk.co_assigned_to === undefined && localDual[tk.id]
+        ? { ...tk, co_assigned_to: localDual[tk.id] }
+        : { ...tk };
+      const lineMap = localSvcAssign[tk.id];
+      if (lineMap && Array.isArray(merged.ticket_services)) {
+        merged.ticket_services = merged.ticket_services.map(line => {
+          if (line.assigned_to !== undefined && line.assigned_to !== null) return line;
+          const mapped = lineMap[line.id] || (line.service_id ? lineMap[line.service_id] : null);
+          return mapped ? { ...line, assigned_to: mapped } : line;
+        });
+      }
+      return merged;
+    });
     customers = c.data || [];
     vehicles = v.data || [];
     profiles = pr.data || [];
@@ -780,15 +883,28 @@ function isAttendantProfile(p) {
 
 function populateAttendantDropdowns() {
   const activeAttendants = profiles.filter(p => p.active && isAttendantProfile(p));
-  const assignSelect = $('assignAttendant');
-  if (assignSelect) {
-    const prev = assignSelect.value;
-    assignSelect.innerHTML = `<option value="">-- Unassigned --</option>` +
-      activeAttendants.map(p => `<option value="${esc(p.id)}">${esc(p.full_name)}</option>`).join('');
-    if ([...assignSelect.options].some(o => o.value === prev)) assignSelect.value = prev;
+  const optionsHtml = `<option value="">-- Unassigned --</option>` +
+    activeAttendants.map(p => `<option value="${esc(p.id)}">${esc(p.full_name)}</option>`).join('');
+  const secondOptionsHtml = `<option value="">-- None (Single attendant) --</option>` +
+    activeAttendants.map(p => `<option value="${esc(p.id)}">${esc(p.full_name)}</option>`).join('');
+
+  ['assignAttendant', 'carpetAssignAttendant'].forEach(selId => {
+    const sel = $(selId);
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = optionsHtml;
+    if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+  });
+
+  const secondSel = $('assignAttendant2');
+  if (secondSel) {
+    const prev2 = secondSel.value;
+    secondSel.innerHTML = secondOptionsHtml;
+    if ([...secondSel.options].some(o => o.value === prev2)) secondSel.value = prev2;
   }
 
-  const assignedIdsInTickets = new Set(tickets.map(t => t.assigned_to).filter(Boolean));
+  const assignedIdsInTickets = new Set();
+  tickets.forEach(t => getTicketAttendantIds(t).forEach(id => assignedIdsInTickets.add(id)));
   const filterAttendants = profiles.filter(p => isAttendantProfile(p) || assignedIdsInTickets.has(p.id));
   const attendantFilterHtml = `<option value="all">All attendants</option>` +
     filterAttendants.map(p => `<option value="${esc(p.id)}">${esc(p.full_name)}</option>`).join('');
@@ -804,7 +920,7 @@ function populateAttendantDropdowns() {
   });
 }
 
-// ---------- NAVIGATION ----------
+// ---------- NAVIGATION & NEW TICKET TABS ----------
 const ALL_PAGES = ['dashboard', 'new', 'vehicles', 'customers', 'shifts', 'services', 'reports', 'staff'];
 
 function showPage(p) {
@@ -834,7 +950,46 @@ $('dashNewBtn')?.addEventListener('click', () => showPage('new'));
 $('boardNewBtn')?.addEventListener('click', () => showPage('new'));
 $('topShiftBtn')?.addEventListener('click', () => showPage('shifts'));
 
+function switchNewTicketTab(tabName) {
+  const isCarpet = tabName === 'carpet';
+  $('tabRegisterVehicle')?.classList.toggle('active', !isCarpet);
+  $('tabRegisterVehicle')?.setAttribute('aria-selected', String(!isCarpet));
+  $('tabRegisterCarpet')?.classList.toggle('active', isCarpet);
+  $('tabRegisterCarpet')?.setAttribute('aria-selected', String(isCarpet));
+
+  $('panelRegisterVehicle')?.classList.toggle('hidden', isCarpet);
+  $('panelRegisterCarpet')?.classList.toggle('hidden', !isCarpet);
+
+  if ($('newPageTitle')) {
+    $('newPageTitle').textContent = isCarpet ? 'Register carpet' : 'Register vehicle';
+  }
+  if ($('newPageSub')) {
+    $('newPageSub').textContent = isCarpet
+      ? 'Create a carpet cleaning ticket (supports multiple carpet sizes on one order) and assign an attendant.'
+      : 'Create a cloud ticket for an arriving vehicle.';
+  }
+}
+
+$('tabRegisterVehicle')?.addEventListener('click', () => switchNewTicketTab('vehicle'));
+$('tabRegisterCarpet')?.addEventListener('click', () => switchNewTicketTab('carpet'));
+
 // ---------- TICKET HELPERS ----------
+function isCarpetTicket(t) {
+  return !t?.vehicle_id && (t?.ticket_services || []).some(ts =>
+    String(ts.service_name_snapshot || '').toLowerCase().startsWith('carpet cleaning')
+  );
+}
+
+function ticketSubjectLabel(t) {
+  if (t?.vehicles?.plate_number) return t.vehicles.plate_number;
+  if (isCarpetTicket(t)) {
+    const lines = t.ticket_services || [];
+    if (lines.length > 1) return `CARPETS (${lines.length} sizes)`;
+    return lines[0] ? lines[0].service_name_snapshot : 'CARPET CLEANING';
+  }
+  return 'NO PLATE';
+}
+
 function ticketStatus(t) { return t.status || 'waiting'; }
 
 function statusPill(t) {
@@ -843,14 +998,26 @@ function statusPill(t) {
 }
 
 function attendantPill(t) {
-  const name = getAttendantName(t.assigned_to);
-  return name
-    ? `<span class="pill assigned-pill">&#128100; ${esc(name)}</span>`
-    : `<span class="pill unassigned-pill">Unassigned</span>`;
+  const ids = getTicketAttendantIds(t);
+  if (!ids.length) {
+    return `<span class="pill unassigned-pill">Unassigned</span>`;
+  }
+  return ids.map(id => {
+    const name = getAttendantName(id) || 'Assigned Staff';
+    return `<span class="pill assigned-pill">&#128100; ${esc(name)}</span>`;
+  }).join(' ');
 }
 
 function serviceNames(t) {
-  return (t.ticket_services || []).map(x => x.service_name_snapshot).join(', ');
+  const attIds = getTicketAttendantIds(t);
+  const showOwners = attIds.length > 1;
+  return (t.ticket_services || []).map(x => {
+    const qty = Number(x.quantity || 1);
+    const base = qty > 1 ? `${x.service_name_snapshot} (x${qty})` : x.service_name_snapshot;
+    if (!showOwners) return base;
+    const ownerName = getAttendantName(getServiceLineAttendantId(t, x));
+    return ownerName ? `${base} [${ownerName}]` : base;
+  }).join(', ');
 }
 
 function lineTotal(x) {
@@ -872,8 +1039,8 @@ function ticketTable(list, actions = true) {
         <thead>
           <tr>
             <th>Ticket</th>
-            <th>Plate</th>
-            <th>Attendant</th>
+            <th>Plate / Item</th>
+            <th>Attendant(s)</th>
             <th>Services</th>
             <th>Entry</th>
             <th>Status</th>
@@ -885,7 +1052,7 @@ function ticketTable(list, actions = true) {
           ${list.map(t => `
             <tr>
               <td><b>${esc(t.ticket_number)}</b></td>
-              <td><b>${esc(t.vehicles?.plate_number || '')}</b></td>
+              <td><b>${esc(ticketSubjectLabel(t))}</b></td>
               <td>${attendantPill(t)}</td>
               <td>${esc(serviceNames(t) || '—')}</td>
               <td>${esc(fmt(t.entry_at))}</td>
@@ -919,7 +1086,7 @@ function renderDashboard() {
   $('carsToday').textContent = String(day.length);
   $('salesToday').textContent = canPay() ? money(rev) : '—';
   $('onsite').textContent = String(activeTickets.length);
-  $('unassignedOnSite').textContent = String(activeTickets.filter(t => !t.assigned_to).length);
+  $('unassignedOnSite').textContent = String(activeTickets.filter(t => !isTicketAssigned(t)).length);
   $('dashVehicles').innerHTML = ticketTable(activeTickets.slice(0, 10));
   renderRecentActivities();
   renderTopServicesChart();
@@ -929,9 +1096,9 @@ function renderRecentActivities() {
   const recentTickets = tickets.slice(0, 10);
   $('dashActivities').innerHTML = recentTickets.length
     ? recentTickets.map(t => {
-      const plate = t.vehicles?.plate_number || 'NO PLATE';
+      const label = ticketSubjectLabel(t);
       return `<div class="recent-ticket-row" data-action="open-ticket" data-id="${esc(t.id)}">
-          <b>${esc(plate)}</b> &middot; <span class="tk">${esc(t.ticket_number)}</span> &middot; ${statusPill(t)} &middot; <span class="dt">${esc(fmtActivityDate(t.entry_at))}</span>
+          <b>${esc(label)}</b> &middot; <span class="tk">${esc(t.ticket_number)}</span> &middot; ${statusPill(t)} &middot; <span class="dt">${esc(fmtActivityDate(t.entry_at))}</span>
         </div>`;
     }).join('')
     : '<div class="empty">No recent tickets.</div>';
@@ -956,7 +1123,7 @@ function renderTopServicesChart() {
     all: 'All Loaded Tickets'
   };
   if ($('topServicesSub')) {
-    $('topServicesSub').textContent = `${periodLabels[topServicesPeriod] || 'This Month'} · Ranked by ${metric === 'count' ? 'wash count' : 'gross service revenue'}`;
+    $('topServicesSub').textContent = `${periodLabels[topServicesPeriod] || 'This Month'} · Ranked by ${metric === 'count' ? 'wash / item count' : 'gross service revenue'}`;
   }
 
   const serviceStats = new Map();
@@ -967,7 +1134,8 @@ function renderTopServicesChart() {
     if (from && (!entryDay || entryDay < from)) return;
 
     (t.ticket_services || []).forEach(line => {
-      const name = (line.service_name_snapshot || 'Unnamed Service').trim();
+      const rawName = (line.service_name_snapshot || 'Unnamed Service').trim();
+      const name = rawName.toLowerCase().startsWith('carpet cleaning') ? 'Carpet Cleaning' : rawName;
       const qty = Math.max(1, Number(line.quantity || 1));
       const rev = lineTotal(line);
 
@@ -1002,11 +1170,11 @@ function renderTopServicesChart() {
     const pctWidth = Math.max(4, Math.round((val / maxVal) * 100));
     const sharePct = totalAllVal > 0 ? Math.round((val / totalAllVal) * 100) : 0;
     const primaryLabel = metric === 'count'
-      ? `${item.count} wash${item.count === 1 ? '' : 'es'}`
+      ? `${item.count} item${item.count === 1 ? '' : 's'}`
       : money(item.revenue);
     const secondaryLabel = metric === 'count'
       ? `${money(item.revenue)} · ${sharePct}%`
-      : `${item.count} wash${item.count === 1 ? '' : 'es'} · ${sharePct}%`;
+      : `${item.count} item${item.count === 1 ? '' : 's'} · ${sharePct}%`;
 
     return `
           <div class="svc-chart-row">
@@ -1043,9 +1211,9 @@ $('topServicesMetric')?.addEventListener('change', renderTopServicesChart);
 function filterTicketList(list, { assignFilter, attendantFilter, statusFilter, fromDate, toDate, search }) {
   const q = (search || '').trim().toLowerCase();
   return list.filter(t => {
-    if (assignFilter === 'assigned' && !t.assigned_to) return false;
-    if (assignFilter === 'unassigned' && t.assigned_to) return false;
-    if (attendantFilter && attendantFilter !== 'all' && t.assigned_to !== attendantFilter) return false;
+    if (assignFilter === 'assigned' && !isTicketAssigned(t)) return false;
+    if (assignFilter === 'unassigned' && isTicketAssigned(t)) return false;
+    if (attendantFilter && attendantFilter !== 'all' && !isTicketAssignedTo(t, attendantFilter)) return false;
     if (statusFilter && statusFilter !== 'all' && ticketStatus(t) !== statusFilter) return false;
 
     const entryDay = localDateKey(t.entry_at);
@@ -1055,11 +1223,13 @@ function filterTicketList(list, { assignFilter, attendantFilter, statusFilter, f
     if (q) {
       const hay = [
         t.ticket_number,
+        ticketSubjectLabel(t),
         t.vehicles?.plate_number,
         t.vehicles?.make_model,
         t.customers?.full_name,
         t.customers?.phone,
-        getAttendantName(t.assigned_to),
+        serviceNames(t),
+        getTicketAttendantLabel(t),
         entryDay
       ].filter(Boolean).join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
@@ -1083,7 +1253,7 @@ function renderVehicles() {
 });
 $('boardSearch')?.addEventListener('input', renderVehicles);
 
-// ---------- NEW TICKET FORM ----------
+// ---------- NEW VEHICLE TICKET FORM ----------
 function renderServiceChoices() {
   const container = $('serviceChoices');
   if (!container) return;
@@ -1096,7 +1266,55 @@ function renderServiceChoices() {
     </label>
   `).join('');
   updateNewTicketSummary();
+  renderDualServiceSplitSelector();
 }
+
+function renderDualServiceSplitSelector() {
+  const box = $('dualServiceSplitBox');
+  const grid = $('dualServiceSplitChoices');
+  if (!box || !grid) return;
+
+  const att1Id = $('assignAttendant')?.value || '';
+  const att2Id = $('assignAttendant2')?.value || '';
+  const chosenServices = [...document.querySelectorAll('#serviceChoices .svc:checked')]
+    .map(x => services.find(s => s.id === x.value))
+    .filter(Boolean);
+
+  const chosenIds = new Set(chosenServices.map(s => s.id));
+  for (const sid of [...newTicketAtt2ServiceIds]) {
+    if (!chosenIds.has(sid)) newTicketAtt2ServiceIds.delete(sid);
+  }
+
+  if (!att2Id || att1Id === att2Id || !chosenServices.length) {
+    box.classList.add('hidden');
+    grid.innerHTML = '';
+    return;
+  }
+
+  const att2Name = getAttendantName(att2Id) || 'Second Attendant';
+  const att1Name = att1Id ? (getAttendantName(att1Id) || 'Primary Attendant') : 'Primary Attendant (Unassigned)';
+  if ($('dualSplitAtt2Name')) $('dualSplitAtt2Name').textContent = att2Name;
+  if ($('dualSplitAtt1Name')) $('dualSplitAtt1Name').textContent = att1Name;
+
+  box.classList.remove('hidden');
+  grid.innerHTML = chosenServices.map(s => `
+    <label class="dual-split-item">
+      <input type="checkbox" class="dual-svc-chk" value="${esc(s.id)}" ${newTicketAtt2ServiceIds.has(s.id) ? 'checked' : ''}>
+      <span>${esc(s.name)}</span>
+      <b>${money(s.price_kes)}</b>
+    </label>
+  `).join('');
+}
+
+$('dualServiceSplitChoices')?.addEventListener('change', e => {
+  const chk = e.target.closest('.dual-svc-chk');
+  if (!chk) return;
+  if (chk.checked) newTicketAtt2ServiceIds.add(chk.value);
+  else newTicketAtt2ServiceIds.delete(chk.value);
+});
+
+$('assignAttendant')?.addEventListener('change', renderDualServiceSplitSelector);
+$('assignAttendant2')?.addEventListener('change', renderDualServiceSplitSelector);
 
 function updateNewTicketSummary() {
   const chosen = [...document.querySelectorAll('#serviceChoices .svc:checked')]
@@ -1112,7 +1330,10 @@ function updateNewTicketSummary() {
   if ($('newTotalPreview')) $('newTotalPreview').textContent = money(total);
 }
 
-$('serviceChoices')?.addEventListener('change', updateNewTicketSummary);
+$('serviceChoices')?.addEventListener('change', () => {
+  updateNewTicketSummary();
+  renderDualServiceSplitSelector();
+});
 $('discount')?.addEventListener('input', updateNewTicketSummary);
 
 function handlePlateLookup() {
@@ -1215,16 +1436,25 @@ $('ticketForm').addEventListener('submit', async e => {
       vehicleId = ins.data.id;
     }
 
-    const assignedTo = $('assignAttendant').value || null;
-    if (assignedTo) {
-      const targetAtt = profiles.find(p => p.id === assignedTo);
+    const rawAtt1 = $('assignAttendant').value || null;
+    const rawAtt2 = $('assignAttendant2')?.value || null;
+    if (rawAtt1 && rawAtt2 && rawAtt1 === rawAtt2) {
+      throw new Error('Select two different attendants for dual assignment.');
+    }
+    if (rawAtt2 && !rawAtt1) {
+      throw new Error('Select a Primary Attendant before adding a Second Attendant.');
+    }
+    const { primary: assignedTo, secondary: coAssignedTo } = resolveAttendantPair(rawAtt1, rawAtt2);
+
+    for (const attId of [assignedTo, coAssignedTo].filter(Boolean)) {
+      const targetAtt = profiles.find(p => p.id === attId);
       if (!targetAtt || !targetAtt.active || !isAttendantProfile(targetAtt)) {
         throw new Error('Tickets can only be assigned to active attendants.');
       }
     }
-    const num = 'SD-' + new Date().toISOString().replace(/\D/g, '').slice(2, 14) + '-' + Math.floor(Math.random() * 90 + 10);
 
-    const tRes = await sb.from('tickets').insert({
+    const num = 'SD-' + new Date().toISOString().replace(/\D/g, '').slice(2, 14) + '-' + Math.floor(Math.random() * 90 + 10);
+    const basePayload = {
       ticket_number: num,
       vehicle_id: vehicleId,
       customer_id: customerId,
@@ -1235,20 +1465,56 @@ $('ticketForm').addEventListener('submit', async e => {
       discount_kes: discount,
       total_kes: subtotal - discount,
       notes: $('notes').value.trim() || null
-    }).select().single();
+    };
+
+    let tRes = await sb.from('tickets').insert(
+      coAssignColumnSupported ? { ...basePayload, co_assigned_to: coAssignedTo } : basePayload
+    ).select().single();
+
+    if (tRes.error && /co_assigned_to|column|schema cache/i.test(tRes.error.message || '')) {
+      coAssignColumnSupported = false;
+      tRes = await sb.from('tickets').insert(basePayload).select().single();
+    }
     if (tRes.error) throw tRes.error;
 
-    const lines = chosen.map(s => ({
+    if (coAssignedTo) {
+      saveLocalDualAssign(tRes.data.id, coAssignedTo);
+    }
+
+    const att2AssignedSvcIds = coAssignedTo ? new Set(newTicketAtt2ServiceIds) : new Set();
+    const baseLines = chosen.map(s => ({
       ticket_id: tRes.data.id,
       service_id: s.id,
       service_name_snapshot: s.name,
       unit_price_kes: s.price_kes,
       quantity: 1
     }));
-    const liRes = await sb.from('ticket_services').insert(lines);
+    const linesWithAssign = baseLines.map(l => ({
+      ...l,
+      assigned_to: att2AssignedSvcIds.has(l.service_id) ? coAssignedTo : assignedTo
+    }));
+
+    let liRes = await sb.from('ticket_services').insert(
+      serviceAssignColumnSupported ? linesWithAssign : baseLines
+    ).select();
+
+    if (liRes.error && /assigned_to|column|schema cache/i.test(liRes.error.message || '')) {
+      serviceAssignColumnSupported = false;
+      liRes = await sb.from('ticket_services').insert(baseLines).select();
+    }
     if (liRes.error) {
       await sb.from('tickets').delete().eq('id', tRes.data.id);
       throw liRes.error;
+    }
+
+    if (coAssignedTo) {
+      const localMap = {};
+      (liRes.data || baseLines).forEach(row => {
+        const owner = att2AssignedSvcIds.has(row.service_id) ? coAssignedTo : assignedTo;
+        if (row.id) localMap[row.id] = owner;
+        if (row.service_id) localMap[row.service_id] = owner;
+      });
+      saveLocalServiceAssignMap(tRes.data.id, localMap);
     }
 
     if (activeAnprEventId) {
@@ -1257,13 +1523,14 @@ $('ticketForm').addEventListener('submit', async e => {
     }
 
     const svcNames = chosen.map(s => s.name).join(', ');
-    const attName = getAttendantName(assignedTo);
+    const assignedIds = [assignedTo, coAssignedTo].filter(Boolean);
+    const attNamesLabel = assignedIds.map(id => getAttendantName(id)).filter(Boolean).join(' & ');
     const adminIds = getRelevantStaffIds(['administrator']);
     if (adminIds.length) {
       await dispatchTicketNotification({
         recipientIds: adminIds,
         title: `New Ticket Created (${plate})`,
-        body: `${profile.full_name} created ticket ${num} (${plate}) for ${svcNames}${attName ? ` — assigned to ${attName}` : ' (Unassigned)'}.`,
+        body: `${profile.full_name} created ticket ${num} (${plate}) for ${svcNames}${attNamesLabel ? ` — assigned to ${attNamesLabel}` : ' (Unassigned)'}.`,
         subject: `New Wash Ticket: ${plate} (${num})`,
         ticketNumber: num,
         plateNumber: plate,
@@ -1271,9 +1538,10 @@ $('ticketForm').addEventListener('submit', async e => {
         skipDbInsert: false
       });
     }
-    if (assignedTo && assignedTo !== user?.id) {
+    const notifyAttendants = assignedIds.filter(id => id !== user?.id);
+    if (notifyAttendants.length) {
       await dispatchTicketNotification({
-        recipientIds: [assignedTo],
+        recipientIds: notifyAttendants,
         title: `New Ticket Assigned (${plate})`,
         body: `${profile.full_name} assigned you to new ticket ${num} (${plate}) for ${svcNames}.`,
         subject: `New Ticket Assigned: ${plate} (${num})`,
@@ -1287,8 +1555,266 @@ $('ticketForm').addEventListener('submit', async e => {
     $('ticketForm').reset();
     $('discount').value = '0';
     $('plateLookupHint').textContent = '';
+    newTicketAtt2ServiceIds = new Set();
+    renderDualServiceSplitSelector();
     updateNewTicketSummary();
     toast('Ticket created: ' + num);
+    await loadAll();
+    showPage('vehicles');
+    openTicket(tRes.data.id);
+  } catch (err) {
+    fail(err);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ---------- NEW CARPET TICKET FORM (MULTIPLE CARPET SIZES) ----------
+let carpetRowSeq = 0;
+
+function createCarpetRowElement() {
+  carpetRowSeq += 1;
+  const uid = carpetRowSeq;
+  const row = document.createElement('div');
+  row.className = 'carpet-item-row';
+  row.innerHTML = `
+    <div class="carpet-item-top">
+      <span class="carpet-row-title">Carpet #1</span>
+      <button type="button" class="red btn-sm carpet-remove-btn hidden" title="Remove this carpet">&#10005; Remove</button>
+    </div>
+    <div class="carpet-item-grid">
+      <div class="field">
+        <label for="carpetSizeSelect_${uid}">Carpet size *</label>
+        <select id="carpetSizeSelect_${uid}" class="carpet-size-select" required>
+          <option value="Small (4x6 ft)">Small (4x6 ft)</option>
+          <option value="Medium (5x8 ft)" selected>Medium (5x8 ft)</option>
+          <option value="Large (6x9 ft)">Large (6x9 ft)</option>
+          <option value="Extra Large (8x11 ft)">Extra Large (8x11 ft)</option>
+          <option value="Runner / Hallway">Runner / Hallway</option>
+          <option value="custom">Custom size (Specify manually)...</option>
+        </select>
+        <input id="carpetCustomSize_${uid}" class="carpet-custom-size hidden" maxlength="60" style="margin-top:8px"
+          placeholder="Enter size (e.g. 10x12 ft)">
+      </div>
+      <div class="field">
+        <label for="carpetQuantity_${uid}">Quantity *</label>
+        <input id="carpetQuantity_${uid}" class="carpet-quantity" type="number" min="1" step="1" value="1" required>
+      </div>
+      <div class="field">
+        <label for="carpetUnitPrice_${uid}">Price per carpet (KSh) *</label>
+        <input id="carpetUnitPrice_${uid}" class="carpet-unit-price" type="number" min="0" step="1" required placeholder="e.g. 1000">
+      </div>
+    </div>
+  `;
+  return row;
+}
+
+function syncCarpetRowNumbers() {
+  const container = $('carpetRowsContainer');
+  if (!container) return;
+  const rows = [...container.querySelectorAll('.carpet-item-row')];
+  rows.forEach((row, idx) => {
+    const title = row.querySelector('.carpet-row-title');
+    if (title) title.textContent = `Carpet #${idx + 1}`;
+    const rmBtn = row.querySelector('.carpet-remove-btn');
+    if (rmBtn) rmBtn.classList.toggle('hidden', rows.length <= 1);
+  });
+}
+
+function addCarpetRow() {
+  const container = $('carpetRowsContainer');
+  if (!container) return;
+  const row = createCarpetRowElement();
+  container.appendChild(row);
+  syncCarpetRowNumbers();
+  updateCarpetTicketSummary();
+  return row;
+}
+
+function resetCarpetRows() {
+  const container = $('carpetRowsContainer');
+  if (!container) return;
+  container.innerHTML = '';
+  addCarpetRow();
+}
+
+function getCarpetRowsValues() {
+  const container = $('carpetRowsContainer');
+  const rows = container ? [...container.querySelectorAll('.carpet-item-row')] : [];
+  return rows.map((row, idx) => {
+    const sizeSelectVal = row.querySelector('.carpet-size-select')?.value || 'Medium (5x8 ft)';
+    const customInp = row.querySelector('.carpet-custom-size');
+    const customSizeVal = customInp?.value.trim() || '';
+    const sizeLabel = sizeSelectVal === 'custom' ? (customSizeVal || 'Custom size') : sizeSelectVal;
+    const qty = Math.max(1, Math.round(Number(row.querySelector('.carpet-quantity')?.value) || 1));
+    const unitPrice = Math.max(0, Math.round(Number(row.querySelector('.carpet-unit-price')?.value) || 0));
+    return {
+      index: idx + 1,
+      sizeSelectVal,
+      customSizeVal,
+      customInp,
+      sizeLabel,
+      qty,
+      unitPrice,
+      lineTotal: qty * unitPrice
+    };
+  });
+}
+
+function updateCarpetTicketSummary() {
+  const items = getCarpetRowsValues();
+  const totalQty = items.reduce((a, x) => a + x.qty, 0);
+  const grandTotal = items.reduce((a, x) => a + x.lineTotal, 0);
+  const sizeSummary = items.length === 1
+    ? items[0].sizeLabel
+    : `${items.length} sizes (${items.map(x => `${x.sizeLabel} x${x.qty}`).join(', ')})`;
+
+  if ($('carpetSizePreview')) $('carpetSizePreview').textContent = sizeSummary;
+  if ($('carpetQtyPreview')) $('carpetQtyPreview').textContent = String(totalQty);
+  if ($('carpetTotalPreview')) $('carpetTotalPreview').textContent = money(grandTotal);
+}
+
+$('addCarpetRowBtn')?.addEventListener('click', () => {
+  const newRow = addCarpetRow();
+  newRow?.querySelector('.carpet-size-select')?.focus();
+});
+
+$('carpetRowsContainer')?.addEventListener('change', e => {
+  const sel = e.target.closest('.carpet-size-select');
+  if (!sel) return;
+  const row = sel.closest('.carpet-item-row');
+  const customInp = row?.querySelector('.carpet-custom-size');
+  if (customInp) {
+    if (sel.value === 'custom') {
+      customInp.classList.remove('hidden');
+      customInp.required = true;
+      customInp.focus();
+    } else {
+      customInp.classList.add('hidden');
+      customInp.required = false;
+      customInp.value = '';
+    }
+  }
+  updateCarpetTicketSummary();
+});
+
+$('carpetRowsContainer')?.addEventListener('input', e => {
+  if (e.target.matches('.carpet-custom-size, .carpet-quantity, .carpet-unit-price')) {
+    updateCarpetTicketSummary();
+  }
+});
+
+$('carpetRowsContainer')?.addEventListener('click', e => {
+  const rmBtn = e.target.closest('.carpet-remove-btn');
+  if (!rmBtn) return;
+  const container = $('carpetRowsContainer');
+  if (!container || container.querySelectorAll('.carpet-item-row').length <= 1) return;
+  rmBtn.closest('.carpet-item-row')?.remove();
+  syncCarpetRowNumbers();
+  updateCarpetTicketSummary();
+});
+
+$('carpetForm')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!canFront()) return toast('Your role cannot register carpet tickets.');
+
+  const btn = $('createCarpetTicketBtn');
+  btn.disabled = true;
+
+  try {
+    const customerName = $('carpetCustomer').value.trim();
+    const phone = $('carpetPhone').value.trim();
+    if (!customerName) throw new Error('Enter customer name.');
+    if (!phone) throw new Error('Enter customer phone number.');
+
+    const items = getCarpetRowsValues();
+    if (!items.length) throw new Error('Add at least one carpet.');
+
+    for (const item of items) {
+      if (item.sizeSelectVal === 'custom' && !item.customSizeVal) {
+        item.customInp?.focus();
+        throw new Error(`Specify the custom carpet size for Carpet #${item.index}.`);
+      }
+      if (item.qty < 1) throw new Error(`Quantity must be at least 1 for Carpet #${item.index}.`);
+      if (item.unitPrice <= 0) throw new Error(`Enter a valid price per carpet for Carpet #${item.index}.`);
+    }
+
+    const total = items.reduce((a, x) => a + x.lineTotal, 0);
+    const totalPieces = items.reduce((a, x) => a + x.qty, 0);
+
+    const assignedTo = $('carpetAssignAttendant').value || null;
+    if (assignedTo) {
+      const targetAtt = profiles.find(p => p.id === assignedTo);
+      if (!targetAtt || !targetAtt.active || !isAttendantProfile(targetAtt)) {
+        throw new Error('Tickets can only be assigned to active attendants.');
+      }
+    }
+
+    const customerId = await resolveOrCreateCustomer(customerName, phone, null);
+    const num = 'SD-' + new Date().toISOString().replace(/\D/g, '').slice(2, 14) + '-' + Math.floor(Math.random() * 90 + 10);
+    const itemTag = items.length === 1
+      ? `Carpet (${items[0].sizeLabel})`
+      : `Carpets (${items.length} sizes, ${totalPieces} pcs)`;
+
+    const tRes = await sb.from('tickets').insert({
+      ticket_number: num,
+      vehicle_id: null,
+      customer_id: customerId,
+      assigned_to: assignedTo,
+      status: 'waiting',
+      created_by: user.id,
+      subtotal_kes: total,
+      discount_kes: 0,
+      total_kes: total,
+      notes: $('carpetNotes').value.trim() || null
+    }).select().single();
+    if (tRes.error) throw tRes.error;
+
+    const linePayloads = items.map(item => ({
+      ticket_id: tRes.data.id,
+      service_id: null,
+      service_name_snapshot: `Carpet Cleaning - ${item.sizeLabel}`,
+      unit_price_kes: item.unitPrice,
+      quantity: item.qty
+    }));
+
+    const liRes = await sb.from('ticket_services').insert(linePayloads);
+    if (liRes.error) {
+      await sb.from('tickets').delete().eq('id', tRes.data.id);
+      throw liRes.error;
+    }
+
+    const attName = getAttendantName(assignedTo);
+    const descText = `${items.map(x => `${x.sizeLabel} x${x.qty}`).join(', ')} (Total: ${money(total)})`;
+    const adminIds = getRelevantStaffIds(['administrator']);
+    if (adminIds.length) {
+      await dispatchTicketNotification({
+        recipientIds: adminIds,
+        title: `New Carpet Ticket (${itemTag})`,
+        body: `${profile.full_name} created carpet ticket ${num} for ${customerName} — ${descText}${attName ? ` — assigned to ${attName}` : ' (Unassigned)'}.`,
+        subject: `New Carpet Ticket: ${itemTag} (${num})`,
+        ticketNumber: num,
+        plateNumber: itemTag,
+        ticketId: tRes.data.id,
+        skipDbInsert: false
+      });
+    }
+    if (assignedTo && assignedTo !== user?.id) {
+      await dispatchTicketNotification({
+        recipientIds: [assignedTo],
+        title: `New Carpet Ticket Assigned (${itemTag})`,
+        body: `${profile.full_name} assigned you to carpet ticket ${num} for ${customerName} — ${descText}.`,
+        subject: `Carpet Ticket Assigned: ${itemTag} (${num})`,
+        ticketNumber: num,
+        plateNumber: itemTag,
+        ticketId: tRes.data.id,
+        skipDbInsert: true
+      });
+    }
+
+    $('carpetForm').reset();
+    resetCarpetRows();
+    toast('Carpet ticket created: ' + num);
     await loadAll();
     showPage('vehicles');
     openTicket(tRes.data.id);
@@ -1359,6 +1885,7 @@ function openTicket(id) {
   const ticketPmts = ticketPayments(t.id);
   const paid = totalPaid(t);
   const bal = Number(t.total_kes || 0) - paid;
+  const isCarpet = isCarpetTicket(t);
 
   let acts = '';
   if (hasPerm('action_ticket_status') && status === 'waiting') acts += `<button type="button" class="btn" data-action="change-status" data-id="${esc(id)}" data-status="washing">Start service</button>`;
@@ -1366,7 +1893,7 @@ function openTicket(id) {
   if (hasPerm('action_payment_record') && bal > 0 && !isCancelled) acts += `<button type="button" class="green" data-action="open-payment" data-id="${esc(id)}">Record payment</button>`;
   if (hasPerm('action_receipt_print')) acts += `<button type="button" class="light" data-action="print-receipt" data-id="${esc(id)}">Print receipt</button>`;
   if (hasPerm('action_ticket_status') && !t.exit_at && status === 'completed' && bal <= 0) acts += `<button type="button" class="gold" data-action="change-status" data-id="${esc(id)}" data-status="closed">Check out</button>`;
-  if (hasPerm('action_ticket_edit') && !isClosed && !isCancelled) {
+  if (hasPerm('action_ticket_edit') && !isClosed && !isCancelled && !isCarpet) {
     acts += `<button type="button" class="light" data-action="edit-ticket" data-id="${esc(id)}">Edit ticket</button>`;
   }
   if (hasPerm('action_ticket_cancel') && !isClosed && !isCancelled) {
@@ -1374,11 +1901,18 @@ function openTicket(id) {
   }
 
   const canAssign = hasPerm('action_ticket_assign');
-  const selectableAttendants = profiles.filter(p => (p.active && isAttendantProfile(p)) || p.id === t.assigned_to);
-  const assignOptions = `<option value="">-- Unassigned --</option>` +
+  const assignedIds = getTicketAttendantIds(t);
+  const primaryId = t.assigned_to || assignedIds[0] || '';
+  const secondaryId = (t.co_assigned_to && t.co_assigned_to !== primaryId)
+    ? t.co_assigned_to
+    : (assignedIds.find(uid => uid !== primaryId) || '');
+  const selectableAttendants = profiles.filter(p => (p.active && isAttendantProfile(p)) || assignedIds.includes(p.id));
+  const lines = t.ticket_services || [];
+
+  const buildAssignOpts = (emptyLabel, selectedId) => `<option value="">${emptyLabel}</option>` +
     selectableAttendants.map(p => {
       const suffix = !isAttendantProfile(p) ? ` (${esc(p.role)})` : (!p.active ? ' (inactive)' : '');
-      return `<option value="${esc(p.id)}" ${t.assigned_to === p.id ? 'selected' : ''}>${esc(p.full_name)}${suffix}</option>`;
+      return `<option value="${esc(p.id)}" ${selectedId === p.id ? 'selected' : ''}>${esc(p.full_name)}${suffix}</option>`;
     }).join('');
 
   $('modal').className = 'modal';
@@ -1386,7 +1920,7 @@ function openTicket(id) {
     <div class="pagehead">
       <div>
         <h2>${esc(t.ticket_number)}</h2>
-        <div class="sub">${esc(t.vehicles?.plate_number || '')}${t.vehicles?.make_model ? ` (${esc(t.vehicles.make_model)})` : ''} &middot; ${esc(fmt(t.entry_at))}</div>
+        <div class="sub">${esc(ticketSubjectLabel(t))}${t.vehicles?.make_model ? ` (${esc(t.vehicles.make_model)})` : ''} &middot; ${esc(fmt(t.entry_at))}</div>
       </div>
       <button type="button" class="light btn-sm" data-action="close-modal">&#10005;</button>
     </div>
@@ -1396,15 +1930,48 @@ function openTicket(id) {
     </div>
     ${t.notes ? `<div class="notice ${isCancelled ? 'danger' : ''}" style="margin-top:12px"><b>Notes:</b> ${esc(t.notes)}</div>` : ''}
     <div class="field" style="margin-top:14px">
-      <label for="modalAttendantSelect">Assigned Attendant</label>
-      <div style="display:flex;gap:8px">
-        <select id="modalAttendantSelect" ${isClosed || isCancelled || !canAssign ? 'disabled' : ''}>${assignOptions}</select>
+      <label for="modalAttendantSelect">${isCarpet ? 'Assigned Attendant' : 'Assigned Attendant(s)'}</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <select id="modalAttendantSelect" style="flex:1;min-width:170px" ${isClosed || isCancelled || !canAssign ? 'disabled' : ''}>${buildAssignOpts('-- Unassigned --', primaryId)}</select>
+        ${!isCarpet ? `<select id="modalAttendantSelect2" style="flex:1;min-width:170px" ${isClosed || isCancelled || !canAssign ? 'disabled' : ''}>${buildAssignOpts('-- Second attendant (None) --', secondaryId)}</select>` : ''}
         ${!isClosed && !isCancelled && canAssign ? `<button class="btn" type="button" data-action="save-attendant" data-id="${esc(id)}">Save</button>` : ''}
       </div>
     </div>
+
+    ${!isCarpet && !isClosed && !isCancelled && canAssign && lines.length ? `
+      <div id="modalDualSplitBox" class="dual-split-box ${secondaryId ? '' : 'hidden'}">
+        <div class="dual-split-head">
+          <b>Allocate Services to <span id="modalDualAtt2Name">${esc(getAttendantName(secondaryId) || 'Second Attendant')}</span></b>
+          <span class="muted">Unchecked services stay with <b id="modalDualAtt1Name">${esc(getAttendantName(primaryId) || 'Primary Attendant')}</b></span>
+        </div>
+        <div class="dual-split-grid">
+          ${lines.map((x, idx) => {
+    const lineKey = x.id || x.service_id || String(idx);
+    const isAtt2 = Boolean(secondaryId) && getServiceLineAttendantId(t, x) === secondaryId;
+    return `
+              <label class="dual-split-item">
+                <input type="checkbox" class="modal-dual-svc-chk" data-line-key="${esc(lineKey)}" ${isAtt2 ? 'checked' : ''}>
+                <span>${esc(x.service_name_snapshot)}</span>
+                <b>${money(lineTotal(x))}</b>
+              </label>
+            `;
+  }).join('')}
+        </div>
+      </div>
+    ` : ''}
+
     <hr>
     <h3>Services</h3>
-    ${(t.ticket_services || []).map(x => `<p>${esc(x.service_name_snapshot)} <b style="float:right">${money(lineTotal(x))}</b></p>`).join('') || '<p class="muted">No services recorded.</p>'}
+    ${lines.map(x => {
+    const qty = Number(x.quantity || 1);
+    const qtyLabel = qty > 1 ? ` (x${qty} @ ${money(x.unit_price_kes)})` : '';
+    const lineOwnerId = getServiceLineAttendantId(t, x);
+    const lineOwnerName = getAttendantName(lineOwnerId);
+    const ownerBadge = (assignedIds.length > 1 && lineOwnerName)
+      ? `<span class="svc-owner-tag ${lineOwnerId === secondaryId ? 'secondary' : ''}">${esc(lineOwnerName)}</span>`
+      : '';
+    return `<p>${esc(x.service_name_snapshot)}${esc(qtyLabel)}${ownerBadge} <b style="float:right">${money(lineTotal(x))}</b></p>`;
+  }).join('') || '<p class="muted">No services recorded.</p>'}
     <p>Subtotal <b style="float:right">${money(t.subtotal_kes)}</b></p>
     <p>Discount <b style="float:right">-${money(t.discount_kes)}</b></p>
     <h3>Total <b style="float:right">${money(t.total_kes)}</b></h3>
@@ -1425,47 +1992,120 @@ function openTicket(id) {
     <div class="actions">${acts}</div>
     <div class="actions"><button type="button" class="light" data-action="close-modal">Close</button></div>
   </div>`;
+
+  const syncModalDualSplit = () => {
+    const box = $('modalDualSplitBox');
+    if (!box) return;
+    const p1 = $('modalAttendantSelect')?.value || '';
+    const p2 = $('modalAttendantSelect2')?.value || '';
+    if (!p2 || p1 === p2) {
+      box.classList.add('hidden');
+      return;
+    }
+    box.classList.remove('hidden');
+    if ($('modalDualAtt2Name')) $('modalDualAtt2Name').textContent = getAttendantName(p2) || 'Second Attendant';
+    if ($('modalDualAtt1Name')) $('modalDualAtt1Name').textContent = getAttendantName(p1) || 'Primary Attendant';
+  };
+
+  $('modalAttendantSelect')?.addEventListener('change', syncModalDualSplit);
+  $('modalAttendantSelect2')?.addEventListener('change', syncModalDualSplit);
 }
 
 async function assignTicketAttendant(id) {
   if (!hasPerm('action_ticket_assign')) return toast('You do not have permission to assign attendants.');
   try {
     const ticket = tickets.find(x => x.id === id);
-    const attendantId = $('modalAttendantSelect').value || null;
-    if (attendantId && attendantId !== ticket?.assigned_to) {
-      const targetAtt = profiles.find(p => p.id === attendantId);
-      if (!targetAtt || !targetAtt.active || !isAttendantProfile(targetAtt)) {
-        return toast('Tickets can only be assigned to active attendants.');
+    const raw1 = $('modalAttendantSelect')?.value || null;
+    const raw2 = $('modalAttendantSelect2')?.value || null;
+    if (raw1 && raw2 && raw1 === raw2) {
+      return toast('Select two different attendants for dual assignment.');
+    }
+    if (raw2 && !raw1) {
+      return toast('Select a Primary Attendant before adding a Second Attendant.');
+    }
+
+    const { primary: attendantId, secondary: coAttendantId } = resolveAttendantPair(raw1, raw2);
+    const prevIds = getTicketAttendantIds(ticket);
+
+    for (const attId of [attendantId, coAttendantId].filter(Boolean)) {
+      if (!prevIds.includes(attId)) {
+        const targetAtt = profiles.find(p => p.id === attId);
+        if (!targetAtt || !targetAtt.active || !isAttendantProfile(targetAtt)) {
+          return toast('Tickets can only be assigned to active attendants.');
+        }
       }
     }
-    const { error } = await sb.from('tickets').update({ assigned_to: attendantId }).eq('id', id);
+
+    let { error } = await sb.from('tickets').update(
+      coAssignColumnSupported
+        ? { assigned_to: attendantId, co_assigned_to: coAttendantId }
+        : { assigned_to: attendantId }
+    ).eq('id', id);
+
+    if (error && /co_assigned_to|column|schema cache/i.test(error.message || '')) {
+      coAssignColumnSupported = false;
+      const retry = await sb.from('tickets').update({ assigned_to: attendantId }).eq('id', id);
+      error = retry.error;
+    }
     if (error) throw error;
 
-    if (ticket && attendantId !== ticket.assigned_to) {
-      const plate = ticket.vehicles?.plate_number || 'Vehicle';
-      const newName = getAttendantName(attendantId);
+    saveLocalDualAssign(id, coAttendantId);
+
+    const checkedKeys = new Set(
+      [...document.querySelectorAll('#modalDualSplitBox .modal-dual-svc-chk:checked')]
+        .map(chk => chk.dataset.lineKey)
+    );
+
+    const lines = ticket?.ticket_services || [];
+    const localMap = {};
+    for (let idx = 0; idx < lines.length; idx++) {
+      const line = lines[idx];
+      const lineKey = line.id || line.service_id || String(idx);
+      const lineOwner = (coAttendantId && checkedKeys.has(lineKey)) ? coAttendantId : attendantId;
+      if (line.id) localMap[line.id] = lineOwner;
+      if (line.service_id) localMap[line.service_id] = lineOwner;
+
+      if (serviceAssignColumnSupported && line.id) {
+        const { error: lineErr } = await sb
+          .from('ticket_services')
+          .update({ assigned_to: lineOwner })
+          .eq('id', line.id);
+        if (lineErr && /assigned_to|column|schema cache/i.test(lineErr.message || '')) {
+          serviceAssignColumnSupported = false;
+        } else if (lineErr) {
+          throw lineErr;
+        }
+      }
+    }
+    saveLocalServiceAssignMap(id, coAttendantId ? localMap : null);
+
+    const newIds = [attendantId, coAttendantId].filter(Boolean);
+
+    if (ticket) {
+      const subjectLabel = ticketSubjectLabel(ticket);
+      const newNamesLabel = newIds.map(uid => getAttendantName(uid)).filter(Boolean).join(' & ');
       const adminIds = getRelevantStaffIds(['administrator']);
       if (adminIds.length) {
         await dispatchTicketNotification({
           recipientIds: adminIds,
-          title: `Ticket Assignment Updated (${plate})`,
-          body: `${profile.full_name} ${newName ? `assigned ${newName}` : 'unassigned attendant'} on ticket ${ticket.ticket_number} (${plate}).`,
-          subject: `Ticket Assignment Updated: ${plate} (${ticket.ticket_number})`,
+          title: `Ticket Assignment Updated (${subjectLabel})`,
+          body: `${profile.full_name} ${newNamesLabel ? `assigned ${newNamesLabel}` : 'unassigned attendant'} on ticket ${ticket.ticket_number} (${subjectLabel}).`,
+          subject: `Ticket Assignment Updated: ${subjectLabel} (${ticket.ticket_number})`,
           ticketNumber: ticket.ticket_number,
-          plateNumber: plate,
+          plateNumber: subjectLabel,
           ticketId: id,
           skipDbInsert: false
         });
       }
-      const assignedUsers = [attendantId, ticket.assigned_to].filter(uid => uid && uid !== user?.id);
-      if (assignedUsers.length) {
+      const affectedUsers = [...new Set([...newIds, ...prevIds])].filter(uid => uid && uid !== user?.id);
+      if (affectedUsers.length) {
         await dispatchTicketNotification({
-          recipientIds: assignedUsers,
-          title: `Ticket Assignment Updated (${plate})`,
-          body: `${profile.full_name} ${newName ? `assigned ${newName}` : 'unassigned attendant'} on ticket ${ticket.ticket_number} (${plate}).`,
-          subject: `Ticket Assignment Updated: ${plate} (${ticket.ticket_number})`,
+          recipientIds: affectedUsers,
+          title: `Ticket Assignment Updated (${subjectLabel})`,
+          body: `${profile.full_name} ${newNamesLabel ? `assigned ${newNamesLabel}` : 'unassigned attendant'} on ticket ${ticket.ticket_number} (${subjectLabel}).`,
+          subject: `Ticket Assignment Updated: ${subjectLabel} (${ticket.ticket_number})`,
           ticketNumber: ticket.ticket_number,
-          plateNumber: plate,
+          plateNumber: subjectLabel,
           ticketId: id,
           skipDbInsert: true
         });
@@ -1474,7 +2114,7 @@ async function assignTicketAttendant(id) {
 
     await loadAll();
     openTicket(id);
-    toast(attendantId ? 'Attendant assigned & relevant staff notified.' : 'Ticket marked unassigned.');
+    toast(newIds.length ? 'Attendant(s) & service allocations saved.' : 'Ticket marked unassigned.');
   } catch (e) {
     fail(e);
   }
@@ -1495,7 +2135,7 @@ async function changeStatus(id, status) {
     const { error } = await sb.from('tickets').update(patch).eq('id', id);
     if (error) throw error;
 
-    const plate = ticket.vehicles?.plate_number || 'Vehicle';
+    const subjectLabel = ticketSubjectLabel(ticket);
     const targetRoles = status === 'completed'
       ? ['administrator', 'receptionist', 'cashier']
       : ['administrator', 'receptionist'];
@@ -1504,23 +2144,24 @@ async function changeStatus(id, status) {
     if (roleRecipients.length) {
       await dispatchTicketNotification({
         recipientIds: roleRecipients,
-        title: `Ticket ${status.toUpperCase()} (${plate})`,
-        body: `${profile.full_name} updated ticket ${ticket.ticket_number} (${plate}) status to "${status}".`,
-        subject: `Ticket ${status.toUpperCase()}: ${plate} (${ticket.ticket_number})`,
+        title: `Ticket ${status.toUpperCase()} (${subjectLabel})`,
+        body: `${profile.full_name} updated ticket ${ticket.ticket_number} (${subjectLabel}) status to "${status}".`,
+        subject: `Ticket ${status.toUpperCase()}: ${subjectLabel} (${ticket.ticket_number})`,
         ticketNumber: ticket.ticket_number,
-        plateNumber: plate,
+        plateNumber: subjectLabel,
         ticketId: id,
         skipDbInsert: false
       });
     }
-    if (ticket.assigned_to && ticket.assigned_to !== user?.id) {
+    const assignedRecipients = getTicketAttendantIds(ticket).filter(uid => uid !== user?.id);
+    if (assignedRecipients.length) {
       await dispatchTicketNotification({
-        recipientIds: [ticket.assigned_to],
-        title: `Ticket ${status.toUpperCase()} (${plate})`,
-        body: `${profile.full_name} updated your assigned ticket ${ticket.ticket_number} (${plate}) status to "${status}".`,
-        subject: `Ticket ${status.toUpperCase()}: ${plate} (${ticket.ticket_number})`,
+        recipientIds: assignedRecipients,
+        title: `Ticket ${status.toUpperCase()} (${subjectLabel})`,
+        body: `${profile.full_name} updated your assigned ticket ${ticket.ticket_number} (${subjectLabel}) status to "${status}".`,
+        subject: `Ticket ${status.toUpperCase()}: ${subjectLabel} (${ticket.ticket_number})`,
         ticketNumber: ticket.ticket_number,
-        plateNumber: plate,
+        plateNumber: subjectLabel,
         ticketId: id,
         skipDbInsert: true
       });
@@ -1545,6 +2186,7 @@ function openPaymentModal(id) {
 
   let selectedMethod = 'mpesa';
   const methodLabels = { mpesa: 'M-Pesa', cash: 'Cash', card: 'Card' };
+  const subjectLabel = ticketSubjectLabel(t);
 
   $('modal').className = 'modal';
   $('modal').innerHTML = `
@@ -1552,7 +2194,7 @@ function openPaymentModal(id) {
       <div class="pagehead">
         <div>
           <h2>Record payment</h2>
-          <div class="sub">${esc(t.ticket_number)} &middot; ${esc(t.vehicles?.plate_number || '')}</div>
+          <div class="sub">${esc(t.ticket_number)} &middot; ${esc(subjectLabel)}</div>
         </div>
         <button type="button" class="light btn-sm" data-action="open-ticket" data-id="${esc(id)}">&#8592; Back</button>
       </div>
@@ -1614,15 +2256,14 @@ function openPaymentModal(id) {
       });
       if (error) throw error;
 
-      const plate = t.vehicles?.plate_number || 'Vehicle';
-      const recipients = getRelevantStaffIds(['administrator', 'receptionist'], [t.assigned_to]);
+      const recipients = getRelevantStaffIds(['administrator', 'receptionist'], getTicketAttendantIds(t));
       await dispatchTicketNotification({
         recipientIds: recipients,
-        title: `Payment Recorded (${plate})`,
-        body: `${profile.full_name} recorded ${money(amount)} (${methodLabels[selectedMethod]}) for ticket ${t.ticket_number} (${plate}).`,
-        subject: `Payment Recorded: ${plate} (${t.ticket_number})`,
+        title: `Payment Recorded (${subjectLabel})`,
+        body: `${profile.full_name} recorded ${money(amount)} (${methodLabels[selectedMethod]}) for ticket ${t.ticket_number} (${subjectLabel}).`,
+        subject: `Payment Recorded: ${subjectLabel} (${t.ticket_number})`,
         ticketNumber: t.ticket_number,
-        plateNumber: plate,
+        plateNumber: subjectLabel,
         ticketId: id,
         skipDbInsert: false
       });
@@ -1784,26 +2425,35 @@ function openEditTicketModal(id) {
         if (upVeh.error) throw upVeh.error;
       }
 
-      // Sync ticket_services for active services
       const existingActiveLines = (t.ticket_services || []).filter(x => x.service_id && services.some(s => s.id === x.service_id));
       const chosenIds = new Set(chosen.map(s => s.id));
       const existingIds = new Set(existingActiveLines.map(x => x.service_id));
 
       const toDeleteIds = existingActiveLines.filter(x => !chosenIds.has(x.service_id)).map(x => x.id).filter(Boolean);
-      const toInsert = chosen.filter(s => !existingIds.has(s.id)).map(s => ({
+      const baseToInsert = chosen.filter(s => !existingIds.has(s.id)).map(s => ({
         ticket_id: id,
         service_id: s.id,
         service_name_snapshot: s.name,
         unit_price_kes: s.price_kes,
         quantity: 1
       }));
+      const toInsertWithOwner = baseToInsert.map(row => ({
+        ...row,
+        assigned_to: t.assigned_to || null
+      }));
 
       if (toDeleteIds.length) {
         const delRes = await sb.from('ticket_services').delete().in('id', toDeleteIds);
         if (delRes.error) throw delRes.error;
       }
-      if (toInsert.length) {
-        const insRes = await sb.from('ticket_services').insert(toInsert);
+      if (baseToInsert.length) {
+        let insRes = await sb.from('ticket_services').insert(
+          serviceAssignColumnSupported ? toInsertWithOwner : baseToInsert
+        );
+        if (insRes.error && /assigned_to|column|schema cache/i.test(insRes.error.message || '')) {
+          serviceAssignColumnSupported = false;
+          insRes = await sb.from('ticket_services').insert(baseToInsert);
+        }
         if (insRes.error) throw insRes.error;
       }
 
@@ -1829,9 +2479,10 @@ function openEditTicketModal(id) {
           skipDbInsert: false
         });
       }
-      if (t.assigned_to && t.assigned_to !== user?.id) {
+      const assignedRecipients = getTicketAttendantIds(t).filter(uid => uid !== user?.id);
+      if (assignedRecipients.length) {
         await dispatchTicketNotification({
-          recipientIds: [t.assigned_to],
+          recipientIds: assignedRecipients,
           title: `Ticket Updated (${newPlate})`,
           body: `${profile.full_name} updated details on your assigned ticket ${t.ticket_number} (${newPlate}).`,
           subject: `Ticket Updated: ${newPlate} (${t.ticket_number})`,
@@ -1863,6 +2514,8 @@ function openCancelTicketModal(id) {
   }
 
   const paid = totalPaid(t);
+  const subjectLabel = ticketSubjectLabel(t);
+
   if (paid > 0 && !canAdmin()) {
     $('modal').className = 'modal';
     $('modal').innerHTML = `
@@ -1886,7 +2539,7 @@ function openCancelTicketModal(id) {
       <div class="pagehead">
         <div>
           <h2>Cancel ticket</h2>
-          <div class="sub">${esc(t.ticket_number)} &middot; ${esc(t.vehicles?.plate_number || '')}</div>
+          <div class="sub">${esc(t.ticket_number)} &middot; ${esc(subjectLabel)}</div>
         </div>
         <button type="button" class="light btn-sm" data-action="open-ticket" data-id="${esc(id)}">&#8592; Back</button>
       </div>
@@ -1894,7 +2547,7 @@ function openCancelTicketModal(id) {
       <form id="cancelTicketForm">
         <div class="field">
           <label for="cancelReason">Cancellation reason *</label>
-          <textarea id="cancelReason" rows="3" required maxlength="200" placeholder="e.g. Customer left before wash / duplicate entry"></textarea>
+          <textarea id="cancelReason" rows="3" required maxlength="200" placeholder="e.g. Customer left before service / duplicate entry"></textarea>
         </div>
         <div class="actions" style="justify-content:flex-end">
           <button type="button" class="light" data-action="open-ticket" data-id="${esc(id)}">Keep ticket</button>
@@ -1936,28 +2589,28 @@ function openCancelTicketModal(id) {
         }
       }
 
-      const plate = t.vehicles?.plate_number || 'Vehicle';
       const roleRecipients = getRelevantStaffIds(['administrator', 'receptionist', 'cashier']);
       if (roleRecipients.length) {
         await dispatchTicketNotification({
           recipientIds: roleRecipients,
-          title: `Ticket Cancelled (${plate})`,
-          body: `${profile.full_name} cancelled ticket ${t.ticket_number} (${plate}). Reason: ${reason}`,
-          subject: `Ticket Cancelled: ${plate} (${t.ticket_number})`,
+          title: `Ticket Cancelled (${subjectLabel})`,
+          body: `${profile.full_name} cancelled ticket ${t.ticket_number} (${subjectLabel}). Reason: ${reason}`,
+          subject: `Ticket Cancelled: ${subjectLabel} (${t.ticket_number})`,
           ticketNumber: t.ticket_number,
-          plateNumber: plate,
+          plateNumber: subjectLabel,
           ticketId: id,
           skipDbInsert: false
         });
       }
-      if (t.assigned_to && t.assigned_to !== user?.id) {
+      const assignedRecipients = getTicketAttendantIds(t).filter(uid => uid !== user?.id);
+      if (assignedRecipients.length) {
         await dispatchTicketNotification({
-          recipientIds: [t.assigned_to],
-          title: `Ticket Cancelled (${plate})`,
-          body: `${profile.full_name} cancelled your assigned ticket ${t.ticket_number} (${plate}). Reason: ${reason}`,
-          subject: `Ticket Cancelled: ${plate} (${t.ticket_number})`,
+          recipientIds: assignedRecipients,
+          title: `Ticket Cancelled (${subjectLabel})`,
+          body: `${profile.full_name} cancelled your assigned ticket ${t.ticket_number} (${subjectLabel}). Reason: ${reason}`,
+          subject: `Ticket Cancelled: ${subjectLabel} (${t.ticket_number})`,
           ticketNumber: t.ticket_number,
-          plateNumber: plate,
+          plateNumber: subjectLabel,
           ticketId: id,
           skipDbInsert: true
         });
@@ -1980,23 +2633,29 @@ function printReceipt(id) {
   const t = tickets.find(x => x.id === id);
   if (!t) return;
   const paid = totalPaid(t);
-  const att = getAttendantName(t.assigned_to) || 'Unassigned';
+  const att = getTicketAttendantLabel(t) || 'Unassigned';
+  const isCarpet = isCarpetTicket(t);
+
   $('printArea').className = '';
   $('printArea').innerHTML = `<div class="receipt">
     <div class="receipt-head">
       <img src="logo.png" alt="" onerror="this.style.display='none'">
       <h2>SHINE DISTRICT<br>AUTO CENTRE</h2>
-      <div>CAR WASH RECEIPT</div>
+      <div>${isCarpet ? 'CARPET CLEANING RECEIPT' : 'CAR WASH RECEIPT'}</div>
     </div>
     <hr>
     Ticket: ${esc(t.ticket_number)}<br>
-    Plate: ${esc(t.vehicles?.plate_number || '')}<br>
+    ${isCarpet ? `Order: ${esc(ticketSubjectLabel(t))}` : `Plate: ${esc(t.vehicles?.plate_number || '')}`}<br>
     Date: ${esc(fmt(t.entry_at))}<br>
     Customer: ${esc(t.customers?.full_name || 'Walk-in')}<br>
-    Attendant: ${esc(att)}<br>
+    Attendant(s): ${esc(att)}<br>
     Status: ${esc(ticketStatus(t).toUpperCase())}
     <hr>
-    ${(t.ticket_services || []).map(x => `<div>${esc(x.service_name_snapshot)} <span class="r" style="float:right">${money(lineTotal(x))}</span></div>`).join('')}
+    ${(t.ticket_services || []).map(x => {
+    const qty = Number(x.quantity || 1);
+    const qtyTxt = qty > 1 ? ` x${qty}` : '';
+    return `<div>${esc(x.service_name_snapshot)}${esc(qtyTxt)} <span class="r" style="float:right">${money(lineTotal(x))}</span></div>`;
+  }).join('')}
     <hr>
     Subtotal <span style="float:right">${money(t.subtotal_kes)}</span><br>
     Discount <span style="float:right">-${money(t.discount_kes)}</span>
@@ -2129,7 +2788,7 @@ function buildCustomerDirectory() {
 
   tickets.forEach(t => {
     const custId = t.customer_id;
-    const plate = t.vehicles?.plate_number || '';
+    const plate = t.vehicles?.plate_number || (isCarpetTicket(t) ? 'CARPET' : '');
     const name = t.customers?.full_name || '';
     const phone = t.customers?.phone || '';
     const normPh = normalizePhone(phone);
@@ -2176,7 +2835,7 @@ function renderCustomers() {
           <tr>
             <th>Customer</th>
             <th>Phone</th>
-            <th>Vehicle(s)</th>
+            <th>Vehicle(s) / Items</th>
             <th>Visits</th>
             <th>Total Billed</th>
             <th>Last Visit</th>
@@ -2214,7 +2873,7 @@ function openCustomerHistory(idx) {
     <div class="pagehead">
       <div>
         <h2>${esc(c.name)}</h2>
-        <div class="sub">Phone: ${esc(c.phone)} &middot; Plates: ${esc(platesStr)}${modelsStr ? ` (${esc(modelsStr)})` : ''}</div>
+        <div class="sub">Phone: ${esc(c.phone)} &middot; Vehicles/Items: ${esc(platesStr)}${modelsStr ? ` (${esc(modelsStr)})` : ''}</div>
       </div>
       <button type="button" class="light btn-sm" data-action="close-modal">&#10005;</button>
     </div>
@@ -2276,8 +2935,8 @@ function getFilteredReportData() {
   return {
     filtered,
     rev,
-    assigned: filtered.filter(t => !!t.assigned_to).length,
-    unassigned: filtered.filter(t => !t.assigned_to).length,
+    assigned: filtered.filter(t => isTicketAssigned(t)).length,
+    unassigned: filtered.filter(t => !isTicketAssigned(t)).length,
     cancelledCount: filtered.length - nonCancelled.length,
     byMethod,
     outstandingBalance,
@@ -2350,10 +3009,11 @@ function exportReportCSV() {
 
   const headers = [
     'Ticket Number',
-    'Plate Number',
+    'Category',
+    'Plate / Item',
     'Customer Name',
     'Phone',
-    'Assigned Attendant',
+    'Assigned Attendant(s)',
     'Services',
     'Entry Time',
     'Status',
@@ -2372,10 +3032,11 @@ function exportReportCSV() {
     const bal = ticketStatus(t) === 'cancelled' ? 0 : Math.max(0, Number(t.total_kes || 0) - paid);
     return [
       t.ticket_number,
-      t.vehicles?.plate_number || '',
+      isCarpetTicket(t) ? 'Carpet Cleaning' : 'Vehicle Wash',
+      ticketSubjectLabel(t),
       t.customers?.full_name || 'Walk-in',
       t.customers?.phone || '',
-      getAttendantName(t.assigned_to) || 'Unassigned',
+      getTicketAttendantLabel(t) || 'Unassigned',
       serviceNames(t),
       fmtActivityDate(t.entry_at),
       ticketStatus(t),
@@ -2421,9 +3082,9 @@ function exportReportPDF() {
       <thead>
         <tr>
           <th>Ticket</th>
-          <th>Plate</th>
+          <th>Plate / Item</th>
           <th>Customer</th>
-          <th>Attendant</th>
+          <th>Attendant(s)</th>
           <th>Services</th>
           <th>Entry</th>
           <th>Status</th>
@@ -2434,9 +3095,9 @@ function exportReportPDF() {
       <tbody>
         ${data.filtered.map(t => `<tr>
           <td><b>${esc(t.ticket_number)}</b></td>
-          <td><b>${esc(t.vehicles?.plate_number || '')}</b></td>
+          <td><b>${esc(ticketSubjectLabel(t))}</b></td>
           <td>${esc(t.customers?.full_name || 'Walk-in')}</td>
-          <td>${esc(getAttendantName(t.assigned_to) || 'Unassigned')}</td>
+          <td>${esc(getTicketAttendantLabel(t) || 'Unassigned')}</td>
           <td>${esc(serviceNames(t))}</td>
           <td>${esc(fmtActivityDate(t.entry_at))}</td>
           <td>${esc(ticketStatus(t))}</td>
@@ -2506,7 +3167,7 @@ function computeShiftWindowMetrics(staffId, startedAtIso, endedAtIso = now()) {
   const shiftTickets = tickets.filter(t => {
     if (ticketStatus(t) === 'cancelled') return false;
     const ms = new Date(t.entry_at).getTime();
-    return ms >= startMs && ms <= endMs && (t.assigned_to === staffId || t.created_by === staffId);
+    return ms >= startMs && ms <= endMs && (isTicketAssignedTo(t, staffId) || t.created_by === staffId);
   });
 
   const shiftPayments = payments.filter(p => {
@@ -2524,7 +3185,7 @@ function computeShiftWindowMetrics(staffId, startedAtIso, endedAtIso = now()) {
 
   return {
     ticketCount: shiftTickets.length,
-    assignedCount: shiftTickets.filter(t => t.assigned_to === staffId).length,
+    assignedCount: shiftTickets.filter(t => isTicketAssignedTo(t, staffId)).length,
     collected,
     byMethod
   };
@@ -2691,6 +3352,22 @@ function openClockOutModal() {
   });
 }
 
+function getTicketShareForStaff(t, staffId) {
+  const attIds = getTicketAttendantIds(t);
+  if (!attIds.includes(staffId)) return 0;
+  if (attIds.length === 1) return 1;
+
+  const lines = t.ticket_services || [];
+  const totalGross = lines.reduce((a, l) => a + lineTotal(l), 0);
+  if (!lines.length || totalGross <= 0) return 1 / attIds.length;
+
+  const mineGross = lines
+    .filter(l => getServiceLineAttendantId(t, l) === staffId)
+    .reduce((a, l) => a + lineTotal(l), 0);
+
+  return mineGross / totalGross;
+}
+
 function getCommissionRows() {
   const cfg = loadCommissionConfig();
   const fromDate = $('shiftFromDate')?.value || '';
@@ -2714,13 +3391,13 @@ function getCommissionRows() {
   });
 
   return targetProfiles.map(p => {
-    const mine = periodTickets.filter(t => t.assigned_to === p.id);
+    const mine = periodTickets.filter(t => isTicketAssignedTo(t, p.id));
     const activeMine = mine.filter(t => ticketStatus(t) !== 'cancelled');
     const completedMine = activeMine.filter(t => ['completed', 'closed'].includes(ticketStatus(t)));
     const cancelledCount = mine.length - activeMine.length;
 
-    const billedTotal = completedMine.reduce((a, t) => a + Number(t.total_kes || 0), 0);
-    const collectedTotal = activeMine.reduce((a, t) => a + Math.min(Number(t.total_kes || 0), totalPaid(t)), 0);
+    const billedTotal = Math.round(completedMine.reduce((a, t) => a + Number(t.total_kes || 0) * getTicketShareForStaff(t, p.id), 0));
+    const collectedTotal = Math.round(activeMine.reduce((a, t) => a + Math.min(Number(t.total_kes || 0), totalPaid(t)) * getTicketShareForStaff(t, p.id), 0));
 
     const durations = completedMine
       .filter(t => t.service_started_at && t.service_finished_at)
@@ -2778,8 +3455,8 @@ function renderShiftsAndCommissions() {
             <th>Assigned</th>
             <th>Completed</th>
             <th>Avg Wash Time</th>
-            <th>Billed Value</th>
-            <th>Collected Value</th>
+            <th>Billed Share</th>
+            <th>Collected Share</th>
             <th>Rate</th>
             <th>Commission</th>
           </tr>
@@ -2912,7 +3589,7 @@ $('exportCommissionCsvBtn')?.addEventListener('click', () => {
   if (!hasPerm('action_commission_all')) return toast('Commission export access required.');
   const rowsData = getCommissionRows();
   if (!rowsData.length) return toast('No commission records to export.');
-  const headers = ['Staff Name', 'Role', 'Assigned Tickets', 'Completed Tickets', 'Avg Wash Time', 'Billed (KSh)', 'Collected (KSh)', 'Rate (%)', 'Commission (KSh)'];
+  const headers = ['Staff Name', 'Role', 'Assigned Tickets', 'Completed Tickets', 'Avg Wash Time', 'Billed Share (KSh)', 'Collected Share (KSh)', 'Rate (%)', 'Commission (KSh)'];
   const rows = rowsData.map(r => [
     r.staff.full_name,
     r.staff.role,
@@ -3652,6 +4329,7 @@ function useAnprEvent(eventId) {
   const ev = anprEvents.find(x => x.id === eventId);
   if (!ev) return;
   const plate = normalizePlate(ev.plate_number);
+  switchNewTicketTab('vehicle');
   if ($('plate')) {
     $('plate').value = plate;
     activeAnprEventId = ev.id;
@@ -3783,7 +4461,6 @@ function preprocessPlateCanvas(sourceEl, useGuideCrop = false) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(sourceEl, sx, sy, cw, ch, 0, 0, canvas.width, canvas.height);
 
-  // Convert to grayscale and stretch contrast for cleaner plate character separation
   const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const d = imgData.data;
   let minLum = 255;
@@ -3817,7 +4494,6 @@ function extractPlateFromOcrText(rawText) {
   const cleaned = String(rawText || '').toUpperCase().replace(/[^A-Z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!cleaned) return { plate: '', matched: false, raw: '' };
 
-  // 1. Government / County / Diplomatic plates (check before civilian K* so "GK B456A" is not sliced as "KB 456A")
   const govMatch = cleaned.match(/\b(GK\s*[A-Z]?\s*\d{3,4}[A-Z]?|[0-9]{2,3}\s*CG\s*\d{2,4}[A-Z]?|\d{1,3}\s*CD\s*\d{1,4}[A-Z]?)\b/);
   if (govMatch) {
     return { plate: normalizePlate(govMatch[0]), matched: true, raw: cleaned };
@@ -3825,7 +4501,6 @@ function extractPlateFromOcrText(rawText) {
 
   const compact = cleaned.replace(/\s+/g, '');
 
-  // 2. Kenyan standard civilian series: KXX 123X (allowing common digit/letter OCR swaps)
   const keMatch = compact.match(/K[A-Z01582]{2}[0-9OILSZB]{3}[A-Z01582]/);
   if (keMatch) {
     const tok = keMatch[0];
@@ -3835,7 +4510,6 @@ function extractPlateFromOcrText(rawText) {
     return { plate: `${prefix} ${digits}${suffix}`, matched: true, raw: cleaned };
   }
 
-  // 3. Older Kenyan 2-letter series: KX 123X
   const oldKeMatch = compact.match(/K[A-Z01582][0-9OILSZB]{3}[A-Z01582]/);
   if (oldKeMatch) {
     const tok = oldKeMatch[0];
@@ -3845,7 +4519,6 @@ function extractPlateFromOcrText(rawText) {
     return { plate: `${prefix} ${digits}${suffix}`, matched: true, raw: cleaned };
   }
 
-  // 4. Fallback: best alphanumeric token containing both letters and digits (5-9 chars)
   const tokens = cleaned.split(' ').filter(t => t.length >= 3 && t.length <= 9 && /[A-Z0-9]/.test(t));
   for (let i = 0; i < tokens.length - 1; i++) {
     const pair = tokens[i] + tokens[i + 1];
@@ -4150,16 +4823,18 @@ function openAnprCameraModal() {
     reader.readAsDataURL(file);
   });
 
-  $('anprLocalOcrBtn').addEventListener('click', () => runLocalOcr(Boolean(capturedCropCanvas)));
+  $('anprLocalOcrBtn')?.addEventListener('click', () => {
+    runLocalOcr(Boolean(capturedCropCanvas));
+  });
 
   $('anprRunOcrBtn')?.addEventListener('click', async () => {
-    if (!capturedDataUrl) return toast('Capture or upload a photo first.');
+    if (!capturedDataUrl) return toast('Capture or upload a plate photo first.');
+    if (!cfg.endpointUrl) return toast('Configure your OCR Endpoint URL in ANPR Settings first.');
     const btn = $('anprRunOcrBtn');
     btn.disabled = true;
     try {
-      setOcrStatus('Sending image to OCR endpoint...');
       const headers = { 'Content-Type': 'application/json' };
-      if (cfg.apiKey) headers['x-api-key'] = cfg.apiKey;
+      if (cfg.apiKey) headers['Authorization'] = `Bearer ${cfg.apiKey}`;
       const res = await fetch(cfg.endpointUrl, {
         method: 'POST',
         headers,
@@ -4168,17 +4843,16 @@ function openAnprCameraModal() {
           camera_name: $('anprCaptureGate').value.trim() || cfg.cameraName
         })
       });
-      if (!res.ok) throw new Error(`OCR endpoint returned HTTP ${res.status}`);
+      if (!res.ok) throw new Error(`OCR service returned HTTP ${res.status}`);
       const json = await res.json();
       const detected = normalizePlate(json.plate_number || json.plate || json.results?.[0]?.plate || '');
-      if (!detected) throw new Error('No plate returned by OCR endpoint.');
-      detectedConfidence = Math.round(json.confidence || 95);
+      if (!detected) throw new Error('OCR endpoint did not return a plate number.');
+      detectedConfidence = Number(json.confidence || json.results?.[0]?.score || 95);
       $('anprManualPlate').value = detected;
-      setOcrStatus(`Endpoint detected: ${detected} (${detectedConfidence}%)`, 'ok');
+      setOcrStatus(`Cloud OCR detected: ${detected} (${Math.round(detectedConfidence)}%)`, 'ok');
       toast(`OCR detected plate: ${detected}`);
     } catch (err) {
       fail(err);
-      setOcrStatus('Endpoint OCR failed. Check settings or enter manually.', 'warn');
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -4189,27 +4863,37 @@ function openAnprCameraModal() {
     const plate = normalizePlate($('anprManualPlate').value);
     if (!plate || plate.length < 3) return toast('Enter a valid number plate.');
 
-    const ev = {
-      id: 'anpr-cam-' + Date.now(),
-      plate_number: plate,
-      confidence: detectedConfidence,
-      camera_name: $('anprCaptureGate').value.trim() || cfg.cameraName,
-      image_url: capturedDataUrl || null,
-      status: 'new',
-      detected_at: now(),
-      is_local: true
-    };
-    anprEvents.unshift(ev);
-    anprEvents = anprEvents.slice(0, 12);
-    renderAnprPanel();
+    const gateName = $('anprCaptureGate').value.trim() || cfg.cameraName;
+    if (capturedDataUrl) {
+      const ev = {
+        id: 'anpr-cam-' + Date.now(),
+        plate_number: plate,
+        confidence: detectedConfidence,
+        camera_name: gateName,
+        image_url: capturedDataUrl,
+        status: 'new',
+        detected_at: now(),
+        is_local: true
+      };
+      anprEvents.unshift(ev);
+      anprEvents = anprEvents.slice(0, 12);
+      renderAnprPanel();
+    }
+
+    switchNewTicketTab('vehicle');
+    if ($('plate')) {
+      $('plate').value = plate;
+      handlePlateLookup();
+    }
     closeModal();
-    useAnprEvent(ev.id);
+    toast(`Plate ${plate} loaded into ticket form.`);
   });
 }
 
-function openAnprConfigModal() {
-  if (!hasPerm('action_anpr_config')) return toast('ANPR configuration access required.');
+function openAnprSettingsModal() {
+  if (!hasPerm('action_anpr_config')) return toast('ANPR settings access is not enabled for your account.');
   const cfg = loadAnprConfig();
+  const webhookExample = `${SUPABASE_URL}/rest/v1/anpr_events`;
 
   $('modal').className = 'modal';
   $('modal').innerHTML = `
@@ -4217,7 +4901,7 @@ function openAnprConfigModal() {
       <div class="pagehead">
         <div>
           <h2>ANPR Hardware &amp; Gateway Settings</h2>
-          <div class="sub">Configure camera gate integration, confidence thresholds, and cloud feed.</div>
+          <div class="sub">Configure camera feed, confidence threshold, and HTTP OCR bridge when hardware arrives.</div>
         </div>
         <button type="button" class="light btn-sm" data-action="close-modal">&#10005;</button>
       </div>
@@ -4226,9 +4910,9 @@ function openAnprConfigModal() {
           <div class="field">
             <label for="anprMode">Integration Mode</label>
             <select id="anprMode">
-              <option value="standby" ${cfg.mode === 'standby' ? 'selected' : ''}>Standby / Device Camera &amp; Simulation</option>
-              <option value="cloud_webhook" ${cfg.mode === 'cloud_webhook' ? 'selected' : ''}>IP Camera Webhook &rarr; Supabase anpr_events</option>
-              <option value="http_ocr" ${cfg.mode === 'http_ocr' ? 'selected' : ''}>External HTTP OCR Bridge (Plate Recognizer / Custom)</option>
+              <option value="standby" ${cfg.mode === 'standby' ? 'selected' : ''}>Standby (Manual + Device Camera)</option>
+              <option value="cloud_webhook" ${cfg.mode === 'cloud_webhook' ? 'selected' : ''}>IP ANPR Camera Webhook (Supabase Feed)</option>
+              <option value="http_ocr" ${cfg.mode === 'http_ocr' ? 'selected' : ''}>HTTP OCR Bridge / Plate Recognizer API</option>
             </select>
           </div>
           <div class="field">
@@ -4240,26 +4924,30 @@ function openAnprConfigModal() {
             <input id="anprMinConf" type="number" min="0" max="100" step="1" value="${cfg.minConfidence}">
           </div>
           <div class="field">
-            <label>Supabase Live Feed (<code>public.anpr_events</code>)</label>
+            <label>Supabase Live Feed</label>
             <label class="service" style="margin-top:0">
-              <input type="checkbox" id="anprCloudFeedChk" ${cfg.cloudFeedEnabled ? 'checked' : ''}>
-              <span>Enable real-time ANPR gate queue</span>
+              <input type="checkbox" id="anprCloudEnabled" ${cfg.cloudFeedEnabled ? 'checked' : ''}>
+              <span>Subscribe to <code>anpr_events</code> table</span>
             </label>
           </div>
         </div>
+
         <div class="two">
           <div class="field">
             <label for="anprEndpointUrl">HTTP OCR Endpoint URL (Optional)</label>
-            <input id="anprEndpointUrl" type="url" value="${esc(cfg.endpointUrl)}" placeholder="https://your-gateway.local/ocr">
+            <input id="anprEndpointUrl" type="url" value="${esc(cfg.endpointUrl)}" placeholder="https://api.platerecognizer.com/v1/plate-reader/">
           </div>
           <div class="field">
-            <label for="anprApiKey">API Key / Token (Optional)</label>
-            <input id="anprApiKey" type="password" value="${esc(cfg.apiKey)}" placeholder="••••••••">
+            <label for="anprApiKey">OCR API Token / Bearer Key (Optional)</label>
+            <input id="anprApiKey" type="password" value="${esc(cfg.apiKey)}" placeholder="Token...">
           </div>
         </div>
-        <div class="notice info" style="margin-top:6px">
-          <b>Hardware Webhook Payload Contract:</b> Once an ANPR camera or edge gateway is installed, configure it to insert rows into <code>public.anpr_events</code> with <code>plate_number</code>, <code>confidence</code>, <code>camera_name</code>, and optional <code>image_url</code>.
+
+        <div class="notice info" style="font-size:12px">
+          <b>Hardware Webhook Endpoint:</b> Once you run <code>supabase_upgrade.sql</code>, your ANPR camera/NVR gateway can POST detections directly to:<br>
+          <code>${esc(webhookExample)}</code> with JSON <code>{"plate_number":"KDA 123A","confidence":96.4,"camera_name":"Entry Gate 1"}</code>.
         </div>
+
         <div class="actions" style="justify-content:flex-end">
           <button type="button" class="light" data-action="close-modal">Cancel</button>
           <button type="submit" class="btn">Save ANPR settings</button>
@@ -4273,8 +4961,8 @@ function openAnprConfigModal() {
     const updated = {
       mode: $('anprMode').value,
       cameraName: $('anprCamName').value.trim() || 'Entry Gate 1',
-      minConfidence: Math.min(100, Math.max(0, Number($('anprMinConf').value) || 0)),
-      cloudFeedEnabled: $('anprCloudFeedChk').checked,
+      minConfidence: Math.min(100, Math.max(0, Number($('anprMinConf').value) || 75)),
+      cloudFeedEnabled: $('anprCloudEnabled').checked,
       endpointUrl: $('anprEndpointUrl').value.trim(),
       apiKey: $('anprApiKey').value.trim()
     };
@@ -4288,28 +4976,24 @@ function openAnprConfigModal() {
 $('anprCaptureBtn')?.addEventListener('click', openAnprCameraModal);
 $('plateScanBtn')?.addEventListener('click', openAnprCameraModal);
 $('anprSimulateBtn')?.addEventListener('click', simulateAnprDetection);
-$('anprConfigBtn')?.addEventListener('click', openAnprConfigModal);
+$('anprConfigBtn')?.addEventListener('click', openAnprSettingsModal);
 
-// ---------- RENDER ORCHESTRATOR ----------
+// ---------- RENDER ALL ----------
 function renderAll() {
-  if (!profile) return;
   renderDashboard();
   renderServiceChoices();
   renderVehicles();
   renderCustomers();
-  renderShiftsAndCommissions();
   renderServices();
   renderReports();
   renderStaff();
+  renderShiftsAndCommissions();
   renderAnprPanel();
 }
 
-window.addEventListener('afterprint', () => {
-  $('printArea').className = 'hidden';
-  $('printArea').innerHTML = '';
-});
-
-boot().catch(e => {
-  console.error(e);
+boot().catch(err => {
+  console.error(err);
   $('loginView').classList.remove('hidden');
+  $('loginError').textContent = err.message || 'Unable to connect to Supabase.';
+  $('loginError').classList.remove('hidden');
 });
