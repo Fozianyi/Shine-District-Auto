@@ -3053,34 +3053,160 @@ function exportReportCSV() {
   toast('CSV report downloaded.');
 }
 
-function exportReportPDF() {
+function buildReportFilterFilename() {
+  const parts = ['ShineDistrict'];
+
+  const activePreset = document.querySelector('[data-preset-group="report"].active');
+  const fromVal = $('repFromDate')?.value || '';
+  const toVal = $('repToDate')?.value || '';
+  const assignVal = $('repAssignFilter')?.value || 'all';
+  const attSel = $('repAttendantFilter');
+  const attVal = attSel?.value || 'all';
+  const attName = attVal !== 'all' ? (attSel.options[attSel.selectedIndex]?.text || '') : '';
+  const statusVal = $('repStatusFilter')?.value || 'all';
+  const searchVal = $('repSearch')?.value?.trim() || '';
+
+  if (activePreset && activePreset.dataset.preset !== 'all') {
+    parts.push(activePreset.textContent.trim());
+  } else if (fromVal && toVal) {
+    parts.push(fromVal === toVal ? fromVal : `${fromVal}_to_${toVal}`);
+  } else if (fromVal) {
+    parts.push(`From_${fromVal}`);
+  } else if (toVal) {
+    parts.push(`To_${toVal}`);
+  } else {
+    parts.push('All_Dates');
+  }
+
+  if (assignVal !== 'all') parts.push(assignVal);
+  if (attName) parts.push(attName);
+  if (statusVal !== 'all') parts.push(statusVal);
+  if (searchVal) parts.push(searchVal);
+
+  const clean = parts
+    .join('_')
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '');
+
+  return `${clean || 'ShineDistrict_Report'}.pdf`;
+}
+
+function getReportFilterSummaryLabel() {
+  const items = [];
+  const activePreset = document.querySelector('[data-preset-group="report"].active');
+  const fromVal = $('repFromDate')?.value || '';
+  const toVal = $('repToDate')?.value || '';
+  const assignVal = $('repAssignFilter')?.value || 'all';
+  const attSel = $('repAttendantFilter');
+  const attVal = attSel?.value || 'all';
+  const statusVal = $('repStatusFilter')?.value || 'all';
+  const searchVal = $('repSearch')?.value?.trim() || '';
+
+  if (fromVal || toVal) {
+    items.push(`Period: ${fromVal || 'Start'} to ${toVal || 'Latest'}`);
+  } else if (activePreset) {
+    items.push(`Period: ${activePreset.textContent.trim()}`);
+  }
+  if (assignVal !== 'all') items.push(`Assignment: ${assignVal}`);
+  if (attVal !== 'all') items.push(`Attendant: ${attSel.options[attSel.selectedIndex]?.text || ''}`);
+  if (statusVal !== 'all') items.push(`Status: ${statusVal}`);
+  if (searchVal) items.push(`Search: "${searchVal}"`);
+
+  return items.length ? items.join('  •  ') : 'All Records (No Active Filters)';
+}
+
+async function resolvePdfLogoDataUrl() {
+  const existingImg = document.querySelector('.top-brand img, .side-logo img, .login-banner img');
+  const src = existingImg?.getAttribute('src') || 'logo.png';
+  try {
+    const img = await loadImageElement(src);
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth || 128;
+    canvas.height = img.naturalHeight || 128;
+    canvas.getContext('2d').drawImage(img, 0, 0);
+    return canvas.toDataURL('image/png');
+  } catch {
+    return '';
+  }
+}
+
+async function exportReportPDF() {
   if (!hasPerm('page_reports')) return toast('Reports access required.');
   const data = getFilteredReportData();
   if (!data.filtered.length) return toast('No records to export.');
 
-  const fromLabel = $('repFromDate')?.value || 'Start';
-  const toLabel = $('repToDate')?.value || 'Latest';
+  const filename = buildReportFilterFilename();
+  const filterSummary = getReportFilterSummaryLabel();
+  const logoDataUrl = await resolvePdfLogoDataUrl();
 
-  $('printArea').className = '';
-  $('printArea').innerHTML = `<div class="pdf-report">
-    <div class="pdf-report-head">
-      <div>
-        <h2>Shine District Auto Centre</h2>
-        <div>Ticket &amp; Sales Report (${esc(fromLabel)} to ${esc(toLabel)}) &middot; Generated ${esc(fmtActivityDate(now()))}</div>
+  const reportHtml = `<div class="pdf-report" id="pdfRenderRoot">
+    <div class="pdf-report-banner">
+      <div class="pdf-brand-left">
+        ${logoDataUrl ? `<img src="${logoDataUrl}" alt="Shine District Auto Centre">` : ''}
+        <div>
+          <h2>Shine District Auto Centre</h2>
+          <p>SmartWash Cloud &bull; Ticket &amp; Sales Summary Report</p>
+        </div>
       </div>
-      <div style="text-align:right;font-size:11px">
-        Prepared by: <b>${esc(profile?.full_name || 'Administrator')}</b>
+      <div class="pdf-meta-right">
+        <div><b>Generated:</b> ${esc(fmtActivityDate(now()))}</div>
+        <div><b>Prepared by:</b> ${esc(profile?.full_name || 'Administrator')}</div>
+        <div><b>Total Records:</b> ${data.filtered.length}</div>
       </div>
     </div>
-    <div class="pdf-summary">
-      <div class="pdf-box"><small>Collected Revenue</small><b>${money(data.rev)}</b></div>
-      <div class="pdf-box"><small>M-Pesa / Cash / Card</small><b>${money(data.byMethod.mpesa.total)} / ${money(data.byMethod.cash.total)} / ${money(data.byMethod.card.total)}</b></div>
-      <div class="pdf-box"><small>Tickets (Assigned / Unassigned)</small><b>${data.filtered.length} (${data.assigned} / ${data.unassigned})</b></div>
-      <div class="pdf-box"><small>Outstanding Balance</small><b>${money(data.outstandingBalance)}</b></div>
+
+    <div class="pdf-filter-strip">
+      <span><b>Applied Filter:</b> ${esc(filterSummary)}</span>
     </div>
+
+    <div class="pdf-kpi-grid">
+      <div class="pdf-kpi-card" style="border-color:#a7e3c5;background:#f0fdf4;">
+        <small style="color:#166534;">Collected Revenue</small>
+        <b style="color:#166534;">${money(data.rev)}</b>
+      </div>
+      <div class="pdf-kpi-card">
+        <small>Total Tickets</small>
+        <b>${data.filtered.length} (${data.assigned} Assigned &middot; ${data.unassigned} Unassigned)</b>
+      </div>
+      <div class="pdf-kpi-card" style="border-color:${data.outstandingBalance > 0 ? '#fecaca' : '#e2e8f0'};">
+        <small>Outstanding Balance</small>
+        <b style="color:${data.outstandingBalance > 0 ? '#b91c1c' : '#0f172a'};">${money(data.outstandingBalance)}</b>
+      </div>
+      <div class="pdf-kpi-card">
+        <small>Cancelled Tickets</small>
+        <b>${data.cancelledCount}</b>
+      </div>
+    </div>
+
+    <div class="pdf-modes-grid">
+      <div class="pdf-mode-card mpesa">
+        <div>
+          <div class="pdf-mode-label">M-Pesa Collected</div>
+          <div class="pdf-mode-sub">${data.byMethod.mpesa.count} payment${data.byMethod.mpesa.count === 1 ? '' : 's'}</div>
+        </div>
+        <div class="pdf-mode-val">${money(data.byMethod.mpesa.total)}</div>
+      </div>
+      <div class="pdf-mode-card cash">
+        <div>
+          <div class="pdf-mode-label">Cash Collected</div>
+          <div class="pdf-mode-sub">${data.byMethod.cash.count} payment${data.byMethod.cash.count === 1 ? '' : 's'}</div>
+        </div>
+        <div class="pdf-mode-val">${money(data.byMethod.cash.total)}</div>
+      </div>
+      <div class="pdf-mode-card card">
+        <div>
+          <div class="pdf-mode-label">Card Collected</div>
+          <div class="pdf-mode-sub">${data.byMethod.card.count} payment${data.byMethod.card.count === 1 ? '' : 's'}</div>
+        </div>
+        <div class="pdf-mode-val">${money(data.byMethod.card.total)}</div>
+      </div>
+    </div>
+
     <table>
       <thead>
         <tr>
+          <th style="width:28px;">#</th>
           <th>Ticket</th>
           <th>Plate / Item</th>
           <th>Customer</th>
@@ -3088,27 +3214,94 @@ function exportReportPDF() {
           <th>Services</th>
           <th>Entry</th>
           <th>Status</th>
-          <th>Total</th>
-          <th>Paid</th>
+          <th style="text-align:right;">Total</th>
+          <th style="text-align:right;">Paid</th>
         </tr>
       </thead>
       <tbody>
-        ${data.filtered.map(t => `<tr>
-          <td><b>${esc(t.ticket_number)}</b></td>
-          <td><b>${esc(ticketSubjectLabel(t))}</b></td>
-          <td>${esc(t.customers?.full_name || 'Walk-in')}</td>
-          <td>${esc(getTicketAttendantLabel(t) || 'Unassigned')}</td>
-          <td>${esc(serviceNames(t))}</td>
-          <td>${esc(fmtActivityDate(t.entry_at))}</td>
-          <td>${esc(ticketStatus(t))}</td>
-          <td>${money(t.total_kes)}</td>
-          <td>${money(totalPaid(t))}</td>
-        </tr>`).join('')}
+        ${data.filtered.map((t, idx) => {
+    const st = ticketStatus(t);
+    return `<tr>
+            <td>${idx + 1}</td>
+            <td><b>${esc(t.ticket_number)}</b></td>
+            <td><b>${esc(ticketSubjectLabel(t))}</b></td>
+            <td>${esc(t.customers?.full_name || 'Walk-in')}</td>
+            <td>${esc(getTicketAttendantLabel(t) || 'Unassigned')}</td>
+            <td>${esc(serviceNames(t) || '—')}</td>
+            <td>${esc(fmtActivityDate(t.entry_at))}</td>
+            <td><span class="pdf-status-badge ${esc(st)}">${esc(st)}</span></td>
+            <td style="text-align:right;">${money(t.total_kes)}</td>
+            <td style="text-align:right;font-weight:700;">${money(totalPaid(t))}</td>
+          </tr>`;
+  }).join('')}
       </tbody>
     </table>
+
+    <div class="pdf-footer-note">
+      <span>Shine District Auto Centre &bull; SmartWash Cloud</span>
+      <span>${esc(filename)}</span>
+    </div>
   </div>`;
 
-  window.print();
+  // Fallback to browser Save-as-PDF if html2pdf library is unavailable
+  if (typeof window.html2pdf !== 'function') {
+    const prevTitle = document.title;
+    document.title = filename.replace(/\.pdf$/i, '');
+    $('printArea').className = '';
+    $('printArea').innerHTML = reportHtml;
+    window.print();
+    setTimeout(() => { document.title = prevTitle; }, 1000);
+    return;
+  }
+
+  const container = document.createElement('div');
+  container.style.position = 'fixed';
+  container.style.left = '-9999px';
+  container.style.top = '0';
+  container.style.width = '1040px';
+  container.style.background = '#ffffff';
+  container.innerHTML = reportHtml;
+  document.body.appendChild(container);
+
+  const element = container.querySelector('#pdfRenderRoot');
+  const exportBtn = $('exportPdfBtn');
+  if (exportBtn) exportBtn.disabled = true;
+  toast(`Saving ${filename}...`);
+
+  try {
+    const worker = window.html2pdf()
+      .set({
+        margin: [8, 8, 8, 8],
+        filename,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, logging: false },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
+        pagebreak: { mode: ['css', 'legacy'] }
+      })
+      .from(element)
+      .toPdf();
+
+    const pdf = await worker.get('pdf');
+    const totalPages = pdf.internal.getNumberOfPages();
+
+    // Remove trailing blank page when single-page content fits within A4 landscape height
+    if (totalPages > 1) {
+      const pageHeightMm = pdf.internal.pageSize.getHeight();
+      const contentWidthMm = pdf.internal.pageSize.getWidth() - 16;
+      const renderedHeightMm = (element.offsetHeight * contentWidthMm) / 1040;
+      if (renderedHeightMm <= pageHeightMm - 14) {
+        pdf.deletePage(totalPages);
+      }
+    }
+
+    pdf.save(filename);
+    toast(`Saved ${filename}`);
+  } catch (err) {
+    fail(err);
+  } finally {
+    container.remove();
+    if (exportBtn) exportBtn.disabled = false;
+  }
 }
 
 $('exportCsvBtn')?.addEventListener('click', exportReportCSV);
