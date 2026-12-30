@@ -778,7 +778,7 @@ tr.clickable:hover {
 
 .pill.closed {
   background: #f1f5f9;
-  color: #475569;
+  color: #475469;
 }
 
 .pill.cancelled {
@@ -1480,6 +1480,243 @@ hr {
   z-index: 200;
 }
 
+/* ================= LIVELY PDF REPORT LAYOUT (html2pdf.js) ================= */
+.pdf-report {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #101828;
+  background: #ffffff;
+  padding: 16px 20px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.pdf-report-banner {
+  background: linear-gradient(135deg, #e31e24 0%, #b81419 100%);
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 4px solid #fff200;
+  margin-bottom: 14px;
+}
+
+.pdf-brand-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pdf-brand-left img {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+.pdf-brand-left h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  color: #fff200;
+  text-transform: uppercase;
+}
+
+.pdf-brand-left p {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  color: #ffffffeb;
+}
+
+.pdf-meta-right {
+  text-align: right;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #ffffffeb;
+}
+
+.pdf-filter-strip {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-left: 4px solid #e31e24;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 11.5px;
+  color: #1f2937;
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pdf-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.pdf-kpi-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.pdf-kpi-card small {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #64748b;
+}
+
+.pdf-kpi-card b {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+  margin-top: 3px;
+}
+
+.pdf-modes-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.pdf-mode-card {
+  border-radius: 10px;
+  padding: 10px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid transparent;
+}
+
+.pdf-mode-card.mpesa {
+  background: #ecfdf3;
+  border-color: #a6f4c5;
+  color: #065f46;
+}
+
+.pdf-mode-card.cash {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e40af;
+}
+
+.pdf-mode-card.card {
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+  color: #5b21b6;
+}
+
+.pdf-mode-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.pdf-mode-sub {
+  font-size: 10px;
+  opacity: 0.8;
+  margin-top: 2px;
+}
+
+.pdf-mode-val {
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.pdf-report table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+}
+
+.pdf-report thead {
+  display: table-header-group;
+}
+
+.pdf-report tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pdf-report th {
+  background: #1e293b;
+  color: #ffffff;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 7px 8px;
+  text-align: left;
+  border: 1px solid #1e293b;
+}
+
+.pdf-report td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #1f2937;
+}
+
+.pdf-report tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+.pdf-status-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: capitalize;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.pdf-status-badge.completed,
+.pdf-status-badge.closed {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.pdf-status-badge.washing {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.pdf-status-badge.waiting {
+  background: #fef9c3;
+  color: #854d0e;
+}
+
+.pdf-status-badge.cancelled {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.pdf-footer-note {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #64748b;
+}
+
 /* ================= RESPONSIVE BREAKPOINTS ================= */
 
 /* Medium Desktop / Small Laptop */
@@ -1700,7 +1937,7 @@ hr {
   }
 }
 
-/* Print Layout for Receipts & PDF Reports */
+/* Print Layout for Thermal Receipts */
 @media print {
   body * {
     visibility: hidden;
@@ -1739,66 +1976,5 @@ hr {
     margin: 4px 0;
     font-size: 14px;
     text-align: center;
-  }
-
-  .pdf-report {
-    font-family: system-ui, -apple-system, sans-serif;
-    color: #111827;
-    padding: 12px;
-  }
-
-  .pdf-report-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 2px solid #e31e24;
-    padding-bottom: 10px;
-    margin-bottom: 14px;
-  }
-
-  .pdf-report-head h2 {
-    margin: 0;
-    color: #e31e24;
-    font-size: 18px;
-  }
-
-  .pdf-summary {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-    margin-bottom: 14px;
-  }
-
-  .pdf-box {
-    border: 1px solid #d1d5db;
-    border-radius: 6px;
-    padding: 8px;
-  }
-
-  .pdf-box small {
-    color: #6b7280;
-    font-size: 10px;
-    display: block;
-  }
-
-  .pdf-box b {
-    font-size: 13px;
-  }
-
-  .pdf-report table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 10.5px;
-  }
-
-  .pdf-report th,
-  .pdf-report td {
-    border: 1px solid #d1d5db;
-    padding: 5px 6px;
-    text-align: left;
-  }
-
-  .pdf-report th {
-    background: #f3f4f6;
   }
 }
